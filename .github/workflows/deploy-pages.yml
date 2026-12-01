@@ -1,4 +1,4 @@
-name: Deploy NPSC Tower Atlas to GitHub Pages
+name: Deploy protected NPSC Tower Atlas to GitHub Pages
 
 on:
   push:
@@ -20,15 +20,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Prepare static site
-        run: |
-          touch dist/.nojekyll
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Setup Pages
+        id: pages
         uses: actions/configure-pages@v5
+      - name: Encrypt content for GitHub Pages
+        env:
+          SITE_PIN: ${{ secrets.SITE_PIN }}
+          PAGES_BASE: ${{ steps.pages.outputs.base_path }}
+        run: node scripts/build-pages.mjs dist "$RUNNER_TEMP/protected-pages" "도시록" "$PAGES_BASE"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "dist"
+          path: ${{ runner.temp }}/protected-pages
 
   deploy:
     environment:
