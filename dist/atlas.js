@@ -758,7 +758,7 @@ function consoleStageBody(part, id) {
         <div class="op-dossier-kicker dossier-mono">${h(code)} // ${h(person.group)}</div>
         <h1>${h(person.name)}</h1>
         <p class="op-dossier-role">${h(p.title || person.role)}</p>
-        <p class="standfirst-bar">${h(person.summary)}</p>
+        ${backgroundLines.includes(person.summary) ? '' : `<p class="standfirst-bar">${h(person.summary)}</p>`}
       </div>
       <div class="article-body">
         ${personProgression(person)}
@@ -895,7 +895,7 @@ function readerPersonDetail(person) {
             <div class="op-dossier-kicker dossier-mono">${h(code)} // ${h(person.group)}</div>
             <h1>${h(person.name)}</h1>
             <p class="op-dossier-role">${h(p.title || person.role)}</p>
-            <p class="standfirst-bar">${h(person.summary)}</p>
+            ${backgroundLines.includes(person.summary) ? '' : `<p class="standfirst-bar">${h(person.summary)}</p>`}
           </div>
           ${personProgression(person)}
           ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
