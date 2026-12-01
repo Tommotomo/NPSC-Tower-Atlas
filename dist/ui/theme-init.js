@@ -1,7 +1,7 @@
 // Apply saved theme, layout proposal (console/reader), width, and font size before first paint.
 (() => {
   const themeKey = 'npsc.tower.display-theme';
-  const modeKey = 'npsc.atlas.layout-mode:v1';
+  const modeKey = 'npsc.atlas.layout-mode:v2';
   const widthKey = 'npsc.atlas.layout-width:v1';
   const fontKey = 'npsc.atlas.font-size:v1';
   const widthMap = {full: 'none', wide: '1600px', normal: '1400px', narrow: '1200px'};
@@ -20,7 +20,7 @@
     const queryMode = params.get('mode') || params.get('proposal');
     const mappedQuery = queryMode === 'a' ? 'console' : queryMode === 'b' ? 'reader' : queryMode;
     const storedMode = localStorage.getItem(modeKey);
-    const mode = validMode(mappedQuery) ? mappedQuery : validMode(storedMode) ? storedMode : 'console';
+    const mode = validMode(mappedQuery) ? mappedQuery : validMode(storedMode) ? storedMode : 'reader';
     root.dataset.atlasMode = mode;
 
     const storedWidth = localStorage.getItem(widthKey);
@@ -29,13 +29,13 @@
     root.style.setProperty('--layout-max-width', widthMap[widthId]);
 
     const storedFont = Number(localStorage.getItem(fontKey));
-    const fontSize = fontSizes.has(storedFont) ? storedFont : 14.5;
+    const fontSize = fontSizes.has(storedFont) ? storedFont : 15;
     root.style.setProperty('--atlas-body-size', fontSize + 'px');
   } catch {
-    root.dataset.atlasMode = 'console';
-    root.dataset.layoutWidth = 'full';
-    root.style.setProperty('--layout-max-width', 'none');
-    root.style.setProperty('--atlas-body-size', '14.5px');
+    root.dataset.atlasMode = 'reader';
+    root.dataset.layoutWidth = 'normal';
+    root.style.setProperty('--layout-max-width', '1400px');
+    root.style.setProperty('--atlas-body-size', '15px');
   }
 
   function updateTheme() {

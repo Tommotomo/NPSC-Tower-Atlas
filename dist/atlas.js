@@ -1,7 +1,7 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {themeButton} from './ui/theme.js';
 
-const MODE_KEY = 'npsc.atlas.layout-mode:v1';
+const MODE_KEY = 'npsc.atlas.layout-mode:v2';
 const WIDTH_KEY = 'npsc.atlas.layout-width:v1';
 const FONT_KEY = 'npsc.atlas.font-size:v1';
 const ROSTER_VIEW_KEY = 'npsc.atlas.roster-view:v1';
@@ -56,7 +56,7 @@ let query = '';
 let focusReading = false;
 let currentRoute = {part: 'home', id: ''};
 
-let atlasMode = root.dataset.atlasMode === 'reader' ? 'reader' : 'console';
+let atlasMode = root.dataset.atlasMode === 'console' ? 'console' : 'reader';
 let layoutWidth = WIDTH_OPTIONS.some(w => w.id === root.dataset.layoutWidth)
   ? root.dataset.layoutWidth
   : (atlasMode === 'reader' ? 'normal' : 'full');
@@ -116,6 +116,7 @@ function setLayoutWidth(next) {
   try { localStorage.setItem(WIDTH_KEY, layoutWidth); } catch {}
   applyDisplayState();
   syncDisplayControls();
+  refreshAllScrollbars();
   showToast('LAYOUT', `화면 너비: ${found.label}`);
 }
 
@@ -126,6 +127,7 @@ function setFontSize(next) {
   try { localStorage.setItem(FONT_KEY, String(fontSize)); } catch {}
   applyDisplayState();
   syncDisplayControls();
+  refreshAllScrollbars();
   showToast('FONT SIZE', `본문 글자 크기: ${fontSize}px`);
 }
 
@@ -145,11 +147,11 @@ function renderTopControls() {
   const widthOpts = WIDTH_OPTIONS.map(w =>
     `<option value="${h(w.id)}"${w.id === layoutWidth ? ' selected' : ''}>${h(w.short)}</option>`
   ).join('');
+  const consoleBackBtn = atlasMode === 'console'
+    ? `<button type="button" class="topbutton dossier-mono" data-act="set-mode" data-mode="reader" title="리더형 레이아웃으로 전환">READER</button>`
+    : '';
   topControls.innerHTML = `
-    <div class="mode-switch" role="group" aria-label="디자인 개선안 전환">
-      <button type="button" class="mode-btn dossier-mono" data-act="set-mode" data-mode="console" aria-pressed="${atlasMode === 'console'}" title="안 A · 3열 택티컬 아카이브 콘솔">A · CONSOLE</button>
-      <button type="button" class="mode-btn dossier-mono" data-act="set-mode" data-mode="reader" aria-pressed="${atlasMode === 'reader'}" title="안 B · 2단 컴팩트 도시에 리포지토리">B · READER</button>
-    </div>
+    ${consoleBackBtn}
     <label class="top-width-picker" title="헤더 및 본문 최대 가로 너비">
       <span class="dossier-mono top-picker-k">W</span>
       <select class="top-mini-select dossier-mono" data-atlas-width aria-label="화면 가로 너비">${widthOpts}</select>
@@ -807,15 +809,17 @@ function readerPersonDetail(person) {
           <span class="dossier-mono">[ ↘ ${h(code)} // ${h(person.group)} ]</span>
           <a class="inline-link dossier-mono" href="#people">목록</a>
         </header>
-        <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">NPSC CANON PORTRAIT</figcaption></figure>
-        <dl class="intel-kv">
-          <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
-          <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
-          <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
-          <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
-          <div><dt class="dossier-mono">LINKS</dt><dd class="dossier-mono">${person.relationships?.length || 0}명</dd></div>
-        </dl>
-        <div class="sticky-card-foot">${adjacentNav('people', cast, person, 'name', 'name')}</div>
+        <div class="sticky-card-scroll">
+          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">NPSC CANON PORTRAIT</figcaption></figure>
+          <dl class="intel-kv">
+            <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
+            <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
+            <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
+            <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
+            <div><dt class="dossier-mono">LINKS</dt><dd class="dossier-mono">${person.relationships?.length || 0}명</dd></div>
+          </dl>
+          <div class="sticky-card-foot">${adjacentNav('people', cast, person, 'name', 'name')}</div>
+        </div>
       </aside>
       <article class="reader-article dossier-panel">
         <header class="panel-head hatch-strip stage-head">
@@ -972,6 +976,193 @@ function resolvePageTitle(part, id) {
   return '도시록';
 }
 
+/* ============================================================================
+   ZERO-FOOTPRINT TRANSLUCENT OVERLAY SCROLLBARS
+   ============================================================================ */
+let viewportScrollbar = null;
+let panelScrollbars = [];
+
+function createOverlayScrollbar({host, scroller, isViewport = false}) {
+  const track = document.createElement('div');
+  track.className = 'overlay-scroll-track is-empty' + (isViewport ? ' is-viewport' : '');
+  track.setAttribute('aria-hidden', 'true');
+  const thumb = document.createElement('div');
+  thumb.className = 'overlay-scroll-thumb';
+  track.appendChild(thumb);
+  host.appendChild(track);
+
+  let rafId = 0;
+  let scrollTimer = 0;
+  let dragging = false;
+  let dragStartY = 0;
+  let dragStartTop = 0;
+  let cachedMaxScroll = 0;
+  let cachedMaxThumbY = 0;
+
+  const getMetrics = () => {
+    if (isViewport) {
+      const scrollHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+      const clientHeight = window.innerHeight;
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      return {scrollHeight, clientHeight, scrollTop};
+    }
+    return {
+      scrollHeight: scroller.scrollHeight,
+      clientHeight: scroller.clientHeight,
+      scrollTop: scroller.scrollTop,
+    };
+  };
+
+  const setScrollTop = nextTop => {
+    if (isViewport) window.scrollTo({top: nextTop, behavior: 'auto'});
+    else scroller.scrollTop = nextTop;
+  };
+
+  const update = () => {
+    rafId = 0;
+    if (!isViewport) {
+      track.style.top = (scroller.offsetTop + 3) + 'px';
+    }
+    const {scrollHeight, clientHeight, scrollTop} = getMetrics();
+    const maxScroll = Math.max(0, scrollHeight - clientHeight);
+    if (maxScroll <= 1 || clientHeight <= 0) {
+      track.classList.add('is-empty');
+      cachedMaxScroll = 0;
+      cachedMaxThumbY = 0;
+      return;
+    }
+    track.classList.remove('is-empty');
+    const trackH = track.clientHeight;
+    if (trackH <= 0) return;
+    const thumbH = Math.max(36, Math.min(trackH, Math.round((clientHeight / scrollHeight) * trackH)));
+    const maxThumbY = Math.max(1, trackH - thumbH);
+    const thumbY = Math.max(0, Math.min(maxThumbY, (scrollTop / maxScroll) * maxThumbY));
+    cachedMaxScroll = maxScroll;
+    cachedMaxThumbY = maxThumbY;
+    thumb.style.height = thumbH + 'px';
+    thumb.style.transform = `translate3d(0, ${thumbY.toFixed(1)}px, 0)`;
+  };
+
+  const scheduleUpdate = () => {
+    if (!rafId) rafId = requestAnimationFrame(update);
+  };
+
+  const onScroll = () => {
+    track.classList.add('is-scrolling');
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => track.classList.remove('is-scrolling'), 900);
+    scheduleUpdate();
+  };
+
+  const onPointerDown = event => {
+    if (event.button !== 0 || cachedMaxScroll <= 0) return;
+    event.preventDefault();
+    dragging = true;
+    track.classList.add('is-dragging');
+    document.body.classList.add('is-overlay-scrolling');
+    try { track.setPointerCapture(event.pointerId); } catch {}
+
+    const trackRect = track.getBoundingClientRect();
+    const thumbRect = thumb.getBoundingClientRect();
+    if (event.target !== thumb) {
+      const clickY = event.clientY - trackRect.top - thumbRect.height / 2;
+      const ratio = Math.max(0, Math.min(1, clickY / Math.max(1, cachedMaxThumbY)));
+      setScrollTop(ratio * cachedMaxScroll);
+      update();
+    }
+    dragStartY = event.clientY;
+    dragStartTop = getMetrics().scrollTop;
+  };
+
+  const onPointerMove = event => {
+    if (!dragging || cachedMaxScroll <= 0) return;
+    const deltaY = event.clientY - dragStartY;
+    const nextTop = dragStartTop + (deltaY / Math.max(1, cachedMaxThumbY)) * cachedMaxScroll;
+    setScrollTop(Math.max(0, Math.min(cachedMaxScroll, nextTop)));
+  };
+
+  const endDrag = event => {
+    if (!dragging) return;
+    dragging = false;
+    track.classList.remove('is-dragging');
+    document.body.classList.remove('is-overlay-scrolling');
+    try { track.releasePointerCapture(event.pointerId); } catch {}
+  };
+
+  const scrollTarget = isViewport ? window : scroller;
+  scrollTarget.addEventListener('scroll', onScroll, {passive: true});
+  track.addEventListener('pointerdown', onPointerDown);
+  track.addEventListener('pointermove', onPointerMove);
+  track.addEventListener('pointerup', endDrag);
+  track.addEventListener('pointercancel', endDrag);
+
+  let ro = null;
+  if (typeof ResizeObserver === 'function') {
+    ro = new ResizeObserver(scheduleUpdate);
+    if (isViewport) {
+      ro.observe(document.body);
+      if (main) ro.observe(main);
+    } else {
+      ro.observe(host);
+      ro.observe(scroller);
+    }
+  }
+  if (isViewport) window.addEventListener('resize', scheduleUpdate, {passive: true});
+
+  scheduleUpdate();
+  return {
+    update: scheduleUpdate,
+    destroy() {
+      cancelAnimationFrame(rafId);
+      clearTimeout(scrollTimer);
+      scrollTarget.removeEventListener('scroll', onScroll);
+      track.removeEventListener('pointerdown', onPointerDown);
+      track.removeEventListener('pointermove', onPointerMove);
+      track.removeEventListener('pointerup', endDrag);
+      track.removeEventListener('pointercancel', endDrag);
+      if (isViewport) window.removeEventListener('resize', scheduleUpdate);
+      if (ro) ro.disconnect();
+      track.remove();
+    },
+  };
+}
+
+function initViewportScrollbar() {
+  if (!viewportScrollbar) {
+    viewportScrollbar = createOverlayScrollbar({
+      host: document.body,
+      scroller: document.documentElement,
+      isViewport: true,
+    });
+  }
+}
+
+function bindPanelScrollbars() {
+  for (const sb of panelScrollbars) sb.destroy();
+  panelScrollbars = [];
+  const pairs = [
+    ['.reader-sticky-toc', '.toc-inner'],
+    ['.reader-sticky-card', '.sticky-card-scroll'],
+    ['.console-rail', '.rail-list, .rail-scroll'],
+    ['.console-stage', '.console-stage-body'],
+    ['.console-intel', '.intel-scroll'],
+  ];
+  for (const [hostSel, scrollerSel] of pairs) {
+    main.querySelectorAll(hostSel).forEach(hostEl => {
+      const scrollerEl = hostEl.querySelector(scrollerSel);
+      if (scrollerEl) {
+        panelScrollbars.push(createOverlayScrollbar({host: hostEl, scroller: scrollerEl}));
+      }
+    });
+  }
+  refreshAllScrollbars();
+}
+
+function refreshAllScrollbars() {
+  if (viewportScrollbar) viewportScrollbar.update();
+  for (const sb of panelScrollbars) sb.update();
+}
+
 function updateRosterLive() {
   const list = filteredCast();
   const countEl = document.getElementById('rail-count');
@@ -987,6 +1178,7 @@ function updateRosterLive() {
       ? personTable(list)
       : `<div class="${gridCls}">${list.length ? list.map(p => personCard(p, {compact: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`;
   }
+  refreshAllScrollbars();
 }
 
 function renderCurrentRoute(scrollReset = true) {
@@ -1013,6 +1205,7 @@ function renderCurrentRoute(scrollReset = true) {
     if (stageScroll) stageScroll.scrollTop = 0;
     else window.scrollTo(0, 0);
   }
+  bindPanelScrollbars();
 }
 
 function route(focus = false) {
@@ -1105,6 +1298,9 @@ document.addEventListener('change', event => {
   if (event.target.matches?.('[data-atlas-font]')) setFontSize(event.target.value);
 });
 
+document.addEventListener('toggle', () => refreshAllScrollbars(), true);
+main.addEventListener('load', () => refreshAllScrollbars(), true);
+
 document.querySelector('.skip')?.addEventListener('click', event => {
   event.preventDefault();
   main.focus();
@@ -1114,6 +1310,7 @@ document.querySelector('.skip')?.addEventListener('click', event => {
 async function start() {
   applyDisplayState();
   renderTopControls();
+  initViewportScrollbar();
   try {
     const read = async name => {
       const response = await fetch('./data/' + name + '.json');
