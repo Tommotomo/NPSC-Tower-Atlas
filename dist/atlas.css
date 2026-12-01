@@ -251,9 +251,8 @@ body.is-overlay-scrolling {
   flex: none;
 }
 .dossier-emblem {
-  width: 28px; height: 28px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--point); color: #ffffff; flex: none;
+  display: block; width: 28px; height: 28px;
+  object-fit: contain; flex: none;
 }
 .brand-copy { display: flex; flex-direction: column; line-height: 1; gap: 2px; }
 .brand-row { display: flex; align-items: baseline; gap: 5px; }
