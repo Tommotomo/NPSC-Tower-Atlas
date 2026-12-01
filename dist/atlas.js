@@ -1,5 +1,6 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {themeButton} from './ui/theme.js';
+import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js';
 
 const MODE_KEY = 'npsc.atlas.layout-mode:v2';
 const WIDTH_KEY = 'npsc.atlas.layout-width:v1';
@@ -21,6 +22,7 @@ const CATEGORY_META = {
   society: {code: '03 SOC', label: '사회'},
   systems: {code: '04 SYS', label: '시스템'},
   people: {code: '05 NPC', label: '인물'},
+  jobs: {code: '06 JOB', label: '직업'},
 };
 
 const CITY_TIERS = {
@@ -55,6 +57,8 @@ let filter = '';
 let query = '';
 let focusReading = false;
 let currentRoute = {part: 'home', id: ''};
+let jobs, jobRequest, jobError = false;
+let jobQuery = '';
 
 let atlasMode = root.dataset.atlasMode === 'console' ? 'console' : 'reader';
 let layoutWidth = WIDTH_OPTIONS.some(w => w.id === root.dataset.layoutWidth)
@@ -377,6 +381,15 @@ function personCityChips(personName) {
    ============================================================================ */
 
 function consoleLeftRail(part, id) {
+  if (part === 'jobs') {
+    const jobId = id.split('/')[0];
+    return `<aside class="console-rail dossier-panel" aria-label="직업 목차">
+      <header class="panel-head hatch-strip"><span class="dossier-mono">06 JOB // 기본직</span></header>
+      <div class="rail-scroll"><a class="rail-home-link" href="#jobs">전체 전직 트리</a>
+        <nav class="rail-doc-list">${(jobs || []).map(job =>
+          `<a class="rail-doc-link${job.id === jobId ? ' is-active' : ''}" href="${url('jobs', job.id)}">${h(job.name)}</a>`).join('')}</nav>
+      </div></aside>`;
+  }
   if (part === 'people') {
     const groups = [...new Set(cast.map(p => p.group))];
     const list = filteredCast();
@@ -466,6 +479,7 @@ function consoleLeftRail(part, id) {
       <div class="rail-group">
         <a class="rail-group-head dossier-mono" href="#people"><span>05 NPC · 인물 명부</span><span>${cast.length}</span></a>
       </div>
+      <div class="rail-group"><a class="rail-group-head dossier-mono" href="#jobs">06 JOB · 전직 계보</a></div>
       ${sectionsNav}
     </div>
   </aside>`;
@@ -486,6 +500,13 @@ function consoleRosterRows(list, activeName = '') {
 }
 
 function consoleRightIntel(part, id) {
+  if (part === 'jobs') {
+    return `<aside class="console-intel dossier-panel" aria-label="직업과 관련된 기록">
+      <header class="panel-head hatch-strip"><span>함께 읽는 기록</span></header>
+      <nav class="intel-scroll rail-doc-list"><a class="rail-doc-link" href="#systems/ability">이능 판정</a>
+        <a class="rail-doc-link" href="#systems/constitution">생체 형질 판정</a>
+        <a class="rail-doc-link" href="#world/inhabited-tower">사람이 사는 탑</a></nav></aside>`;
+  }
   if (part === 'people' && id) {
     const person = cast.find(p => p.name === id);
     if (person) {
@@ -587,6 +608,7 @@ function consoleRightIntel(part, id) {
 }
 
 function consoleStageBody(part, id) {
+  if (part === 'jobs') return jobsView(id);
   if (part === 'home') {
     const city = lore.cities.find(c => c.id === 'bellgate') || lore.cities[0];
     const opening = lore.world[0];
@@ -938,6 +960,7 @@ function readerLorePage(part, id) {
 }
 
 function renderReaderLayout(part, id) {
+  if (part === 'jobs') return `<div class="reader-wrap">${jobsView(id)}</div>`;
   if (part === 'home') return readerHome();
   if (part === 'cities') {
     if (!id) {
@@ -967,6 +990,10 @@ function missingView() {
 }
 
 function resolvePageTitle(part, id) {
+  if (part === 'jobs') {
+    const record = jobs && findJobRecord(jobs, id);
+    return record?.branch?.name || record?.job.name || '직업';
+  }
   if (part === 'home') return '브리핑 대시보드';
   if (part === 'cities') return (id && lore.cities.find(c => c.id === id)?.name) || '주요 도시';
   if (part === 'people') return (id && cast.find(p => p.name === id)?.name) || '인물 명부';
@@ -1212,6 +1239,7 @@ function route(focus = false) {
   let path;
   try { path = decodeURIComponent(location.hash.slice(1)).split('/'); } catch { path = ['missing']; }
   let [part = 'home', id = ''] = path;
+  if (part === 'jobs') id = path.slice(1).join('/');
   if (part === 'main-content') { main.focus(); return; }
   if (!part) part = 'home';
   if (part === 'people' && id && !cast.find(p => p.name === id)) {
@@ -1220,10 +1248,41 @@ function route(focus = false) {
   }
   currentRoute = {part, id};
   renderCurrentRoute(true);
+  if (part === 'jobs' && !jobs && !jobError) loadJobs();
   if (focus) main.focus({preventScroll: true});
 }
 
+function jobsView(id) {
+  if (jobs) return jobPageHTML(jobs, id, jobQuery);
+  return jobError
+    ? '<div class="empty-box"><p>직업 기록을 불러오지 못했습니다.</p><button type="button" class="filter-chip" data-retry-jobs>다시 불러오기</button></div>'
+    : '<p class="loading" role="status">직업 기록을 불러오는 중…</p>';
+}
+
+async function loadJobs() {
+  if (jobRequest) return;
+  jobRequest = true;
+  jobError = false;
+  try {
+    const response = await fetch('./data/jobs.json');
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (!Array.isArray(data.jobs)) throw Error();
+    jobs = data.jobs;
+  } catch {
+    jobError = true;
+  } finally {
+    jobRequest = false;
+    if (currentRoute.part === 'jobs') renderCurrentRoute(false);
+  }
+}
+
 document.addEventListener('click', event => {
+  if (event.target.closest('[data-retry-jobs]')) {
+    loadJobs();
+    renderCurrentRoute(false);
+    return;
+  }
   const modeBtn = event.target.closest('[data-act="set-mode"]');
   if (modeBtn) { setAtlasMode(modeBtn.dataset.mode); return; }
 
@@ -1287,6 +1346,11 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('input', event => {
+  if (event.target.matches?.('[data-job-search]') && jobs) {
+    jobQuery = event.target.value;
+    document.getElementById('job-results').innerHTML = jobResultsHTML(jobs, jobQuery);
+    refreshAllScrollbars();
+  }
   if (event.target.matches?.('[data-atlas-search]')) {
     query = event.target.value;
     updateRosterLive();
