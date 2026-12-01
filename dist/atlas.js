@@ -33,7 +33,7 @@ const CITY_TIERS = {
 };
 
 // Canonical area visitors matching NPSC · 탑 등반 encounter routes.
-const CITY_ROUTES = {
+const CITY_VISITORS = {
   bellgate: ['원새벽', '단우주', '위새봄', '편도아', '남라온', '하늘', '사공묵'],
   redforge: ['백해든', '남라온', '강서하', '탁나비', '카인', '원새벽', '단우주', '채이레', '위재이'],
   sailport: ['차무연', '사현서', '사현우', '도의현', '천태율', '원새벽', '채이레', '위재이', '연혜성', '주연호', '하늘'],
@@ -52,7 +52,7 @@ const main = document.getElementById('main-content');
 const topControls = document.getElementById('top-controls');
 const root = document.documentElement;
 
-let lore, cast, castContext, portraitByName, searchByName, codeByName, citiesByPerson;
+let lore, cast, castContext, portraitByName, searchByName, codeByName, citiesByPerson, cityRoutes;
 let filter = '';
 let query = '';
 let focusReading = false;
@@ -251,7 +251,7 @@ function profileSearchText(person) {
     codeByName.get(person.name), person.name, person.group, person.role, person.summary, ...(person.details || []),
     person.progression && 'Lv.' + person.progression.level, person.progression?.note,
     record?.job.name, record?.branch?.name, person.progression && !person.progression.jobId && '미전직',
-    p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
+    person.originalWorld, p.voice, p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
     ...(person.relationships || []).flatMap(r => [r.name, r.note, ...(r.paragraphs || [])]),
     ...(group ? [group.title, ...(group.paragraphs || [])] : []),
     ...(citiesByPerson.get(person.name) || []).map(id => lore.cities.find(c => c.id === id)?.name),
@@ -275,7 +275,7 @@ function cityRouteStrip(currentId = '') {
 
 function cityCard(city) {
   const tier = CITY_TIERS[city.id] || {code: '--', zone: ''};
-  const visitors = (CITY_ROUTES[city.id] || []).length;
+  const visitors = (cityRoutes[city.id] || []).length;
   return `<a class="sector-card" href="${url('cities', city.id)}">
     <figure class="sector-card-art">
       ${cityPicture(city, 'decoding="async"')}
@@ -361,6 +361,16 @@ function adjacentNav(part, list, currentItem, labelKey = 'title', idKey = 'id') 
   return `<nav class="adjacent-bar" aria-label="앞뒤 항목">${itemLink(prev, 'PREV', '←')}${itemLink(next, 'NEXT', '→')}</nav>`;
 }
 
+function originalWorldSection(person) {
+  return person.originalWorld ? `<section class="dossier-chapter"><header class="chapter-head"><h2>원래 세계의 이력</h2></header>${paragraphs([person.originalWorld])}</section>` : '';
+}
+
+function profileBackground(person) {
+  const profile = person.profile;
+  if (profile.background?.length) return profile.background;
+  return [...new Set([profile.brief,person.summary,...(person.details || [])].filter(Boolean))];
+}
+
 function relationSection(person) {
   if (!person.relationships?.length) return '';
   return `<section class="dossier-chapter" id="sec-relations">
@@ -387,7 +397,7 @@ function relationSection(person) {
 }
 
 function cityResidentsChips(cityId) {
-  const names = CITY_ROUTES[cityId] || [];
+  const names = cityRoutes[cityId] || [];
   if (!names.length) return '';
   return `<div class="resident-chips">${names.map(name => {
     const person = cast.find(p => p.name === name);
@@ -454,7 +464,7 @@ function consoleLeftRail(part, id) {
         <span class="rail-tier-copy">
           <span class="dossier-mono rail-tier-code">${h(tier.code)} // ${h(tier.zone)}</span>
           <strong>${h(city.name)}</strong>
-          <small>${(CITY_ROUTES[city.id] || []).length}명 활동</small>
+          <small>${(cityRoutes[city.id] || []).length}명 활동</small>
         </span>
       </a>`;
     }).join('');
@@ -559,7 +569,7 @@ function consoleRightIntel(part, id) {
             <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
             <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
           </dl>
-          ${p.speech?.length ? `<div class="intel-block"><div class="intel-block-label dossier-mono">VOICE SAMPLES (${p.speech.length})</div>${dialogueQuotes(p.speech)}</div>` : ''}
+          ${p.speech?.length ? `<div class="intel-block"><div class="intel-block-label dossier-mono">VOICE SAMPLES (${p.speech.length})</div>${p.voice ? paragraphs([p.voice]) : ''}${dialogueQuotes(p.speech)}</div>` : ''}
           ${person.relationships?.length ? `<div class="intel-block"><div class="intel-block-label dossier-mono">LINKED PERSONNEL (${person.relationships.length})</div>
             <div class="intel-rel-list">${person.relationships.map(rel => {
               const target = cast.find(c => c.name === rel.name);
@@ -591,7 +601,7 @@ function consoleRightIntel(part, id) {
             <div><dt class="dossier-mono">LINKED</dt><dd><div class="city-chip-row">${linked.map(c => `<a class="sector-chip dossier-mono" href="${url('cities', c.id)}">↗ ${h(CITY_TIERS[c.id].code)} ${h(c.name)}</a>`).join('')}</div></dd></div>
           </dl>
           <div class="intel-block">
-            <div class="intel-block-label dossier-mono">ACTIVE PERSONNEL (${(CITY_ROUTES[city.id] || []).length})</div>
+            <div class="intel-block-label dossier-mono">ACTIVE PERSONNEL (${(cityRoutes[city.id] || []).length})</div>
             ${cityResidentsChips(city.id)}
           </div>
           ${adjacentNav('cities', lore.cities, city, 'name', 'id')}
@@ -742,9 +752,7 @@ function consoleStageBody(part, id) {
     if (!person) return missingView();
     const p = person.profile;
     const code = codeByName.get(person.name);
-    const backgroundLines = p.brief
-      ? [...new Set([p.brief, person.summary, ...(person.details || [])].filter(Boolean))]
-      : p.background;
+    const backgroundLines = profileBackground(person);
     const backgroundTitle = p.brief ? '배역 기록' : '배경';
     return `<div class="op-dossier-head">
         <div class="op-dossier-kicker dossier-mono">${h(code)} // ${h(person.group)}</div>
@@ -757,6 +765,7 @@ function consoleStageBody(part, id) {
         ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
         ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
         ${p.behavior?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">03</span><h2>행동 양식</h2></header><div class="chapter-prose">${paragraphs(p.behavior)}</div></section>` : ''}
+        ${originalWorldSection(person)}
         ${relationSection(person)}
         ${groupDisclosure(person.group)}
       </div>`;
@@ -855,9 +864,7 @@ function readerPeopleRoster() {
 function readerPersonDetail(person) {
   const p = person.profile;
   const code = codeByName.get(person.name);
-  const backgroundLines = p.brief
-    ? [...new Set([p.brief, person.summary, ...(person.details || [])].filter(Boolean))]
-    : p.background;
+  const backgroundLines = profileBackground(person);
   const backgroundTitle = p.brief ? '배역 기록' : '배경';
   return `<div class="reader-wrap">
     <div class="reader-two-col is-profile">
@@ -894,7 +901,8 @@ function readerPersonDetail(person) {
           ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
           ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
           ${p.behavior?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">03</span><h2>행동 양식</h2></header><div class="chapter-prose">${paragraphs(p.behavior)}</div></section>` : ''}
-          ${p.speech?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">04</span><h2>말투 샘플</h2></header>${dialogueQuotes(p.speech)}</section>` : ''}
+          ${p.speech?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">04</span><h2>말투 샘플</h2></header>${p.voice ? paragraphs([p.voice]) : ''}${dialogueQuotes(p.speech)}</section>` : ''}
+          ${originalWorldSection(person)}
           ${relationSection(person)}
           ${groupDisclosure(person.group)}
         </div>
@@ -917,7 +925,7 @@ function readerCityDetail(city) {
           <div class="rail-anchors">${city.sections.map((s, idx) =>
             `<a class="rail-anchor" data-scroll-target="section-${idx}" href="#section-${idx}"><span class="dossier-mono">${String(idx + 1).padStart(2, '0')}</span><span>${h(s.title)}</span></a>`
           ).join('')}</div>
-          <div class="rail-section-label dossier-mono">ACTIVE PERSONNEL (${(CITY_ROUTES[city.id] || []).length})</div>
+          <div class="rail-section-label dossier-mono">ACTIVE PERSONNEL (${(cityRoutes[city.id] || []).length})</div>
           ${cityResidentsChips(city.id)}
         </div>
       </aside>
@@ -1427,7 +1435,11 @@ async function start() {
     portraitByName = new Map(portraits.map(p => [p.name, p]));
     codeByName = new Map(cast.map((p, idx) => [p.name, 'NPC-' + String(idx + 1).padStart(2, '0')]));
     citiesByPerson = new Map();
-    for (const [cityId, names] of Object.entries(CITY_ROUTES)) {
+    cityRoutes = {};
+    const partners = new Map(cast.filter(p=>p.travelPartner).map(p=>[p.name,p.travelPartner]));
+    for (const [cityId, visitors] of Object.entries(CITY_VISITORS)) {
+      const names = [...new Set(visitors.flatMap(name=>partners.has(name) ? [name,partners.get(name)] : [name]))];
+      cityRoutes[cityId] = names;
       for (const name of names) {
         const arr = citiesByPerson.get(name) || [];
         arr.push(cityId);
