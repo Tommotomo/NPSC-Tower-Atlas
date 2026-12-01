@@ -214,11 +214,43 @@ function unattributedDisclosure(note) {
   </details>`;
 }
 
+function personJob(person) {
+  const {jobId, branchId} = person.progression || {};
+  return jobId && jobs ? findJobRecord(jobs, [jobId, branchId].filter(Boolean).join('/')) : null;
+}
+
+function progressionLine(person, links = false) {
+  const progression = person.progression;
+  if (!progression) return '';
+  const level = 'Lv.' + h(progression.level);
+  if (!progression.jobId) return level + ' · 미전직';
+  const record = personJob(person);
+  const baseUrl = url('jobs', progression.jobId);
+  const name = h(record?.job.name || '기본직 기록');
+  const job = links ? `<a class="inline-link" href="${baseUrl}">${name}</a>` : name;
+  if (!progression.branchId) return level + ' · ' + job;
+  const branch = h(record?.branch?.name || '전문직 기록');
+  return links
+    ? `${level} · ${job} → <a class="inline-link" href="${baseUrl}/${encodeURIComponent(progression.branchId)}">${branch}</a>`
+    : level + ' · ' + branch;
+}
+
+function personProgression(person) {
+  if (!person.progression) return '';
+  return `<section class="dossier-chapter">
+    <header class="chapter-head"><h2>등반 기록</h2></header>
+    <div class="chapter-prose"><p class="job-crumb">${progressionLine(person, true)}</p><p>${h(person.progression.note)}</p></div>
+  </section>`;
+}
+
 function profileSearchText(person) {
   const p = person.profile;
   const group = castContext.groups[person.group];
+  const record = personJob(person);
   return normalizeSearch([
     codeByName.get(person.name), person.name, person.group, person.role, person.summary, ...(person.details || []),
+    person.progression && 'Lv.' + person.progression.level, person.progression?.note,
+    record?.job.name, record?.branch?.name, person.progression && !person.progression.jobId && '미전직',
     p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
     ...(person.relationships || []).flatMap(r => [r.name, r.note, ...(r.paragraphs || [])]),
     ...(group ? [group.title, ...(group.paragraphs || [])] : []),
@@ -274,6 +306,7 @@ function personCard(person, {compact = false} = {}) {
         ${relCount ? `<span class="op-rel-pill dossier-mono">REL ${relCount}</span>` : ''}
       </div>
       <p>${h(person.role)}</p>
+      ${person.progression ? `<small class="job-level">${progressionLine(person)}</small>` : ''}
     </div>
   </a>`;
 }
@@ -281,7 +314,7 @@ function personCard(person, {compact = false} = {}) {
 function personTable(list) {
   if (!list.length) return '<p class="empty-box">일치하는 인물이 없습니다. 다른 이름이나 키워드로 검색해 보세요.</p>';
   return `<div class="dossier-table-wrap"><table class="dossier-table">
-    <thead><tr><th class="dossier-mono">CODE</th><th>인물</th><th>소속</th><th>직무</th><th>개요</th><th class="dossier-mono">REL</th></tr></thead>
+    <thead><tr><th class="dossier-mono">CODE</th><th>인물</th><th>소속</th><th>직무</th><th>레벨·전직</th><th>개요</th><th class="dossier-mono">REL</th></tr></thead>
     <tbody>${list.map(person => {
       const code = codeByName.get(person.name);
       return `<tr data-href="${url('people', person.name)}">
@@ -289,6 +322,7 @@ function personTable(list) {
         <td class="cell-person"><a href="${url('people', person.name)}"><span class="mini-avatar">${personImage(person, 'decoding="async"')}</span><strong>${h(person.name)}</strong></a></td>
         <td class="cell-group"><span class="inline-tag">${h(person.group)}</span></td>
         <td class="cell-role">${h(person.role)}</td>
+        <td>${progressionLine(person, true)}</td>
         <td class="cell-summary">${h(person.summary)}</td>
         <td class="dossier-mono cell-rel">${person.relationships?.length || 0}</td>
       </tr>`;
@@ -400,7 +434,7 @@ function consoleLeftRail(part, id) {
       </header>
       <div class="rail-tools">
         <label class="rail-search">${icon('search')}<span class="sr-only">인물 검색</span>
-          <input type="search" id="atlas-search" data-atlas-search placeholder="이름·역할·설정 검색…" autocomplete="off" value="${h(query)}">
+          <input type="search" id="atlas-search" data-atlas-search placeholder="이름·직업·설정 검색…" autocomplete="off" value="${h(query)}">
         </label>
         <div class="rail-filter-chips" role="group" aria-label="소속 필터">
           ${['', ...groups].map(g => `<button type="button" class="filter-chip" data-group="${h(g)}" aria-pressed="${g === filter}">${h(g || '전체')}</button>`).join('')}
@@ -719,6 +753,7 @@ function consoleStageBody(part, id) {
         <p class="standfirst-bar">${h(person.summary)}</p>
       </div>
       <div class="article-body">
+        ${personProgression(person)}
         ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
         ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
         ${p.behavior?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">03</span><h2>행동 양식</h2></header><div class="chapter-prose">${paragraphs(p.behavior)}</div></section>` : ''}
@@ -799,8 +834,8 @@ function readerPeopleRoster() {
         <span class="dossier-mono panel-count" id="rail-count">${list.length} / ${cast.length} NPCS</span>
       </div>
       <div class="reader-roster-toolbar">
-        <label class="rail-search">${icon('search')}<span class="sr-only">이름·설정·대사 검색</span>
-          <input type="search" id="atlas-search" data-atlas-search placeholder="이름·소속·역할·대사 검색…" autocomplete="off" value="${h(query)}">
+        <label class="rail-search">${icon('search')}<span class="sr-only">이름·소속·직업·대사 검색</span>
+          <input type="search" id="atlas-search" data-atlas-search placeholder="이름·소속·직업·대사 검색…" autocomplete="off" value="${h(query)}">
         </label>
         <div class="rail-filter-chips" role="group" aria-label="소속 필터">
           ${['', ...groups].map(g => `<button type="button" class="filter-chip" data-group="${h(g)}" aria-pressed="${g === filter}">${h(g || '전체')}</button>`).join('')}
@@ -855,6 +890,7 @@ function readerPersonDetail(person) {
             <p class="op-dossier-role">${h(p.title || person.role)}</p>
             <p class="standfirst-bar">${h(person.summary)}</p>
           </div>
+          ${personProgression(person)}
           ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
           ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
           ${p.behavior?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">03</span><h2>행동 양식</h2></header><div class="chapter-prose">${paragraphs(p.behavior)}</div></section>` : ''}
@@ -1269,6 +1305,7 @@ async function loadJobs() {
     const data = await response.json();
     if (!Array.isArray(data.jobs)) throw Error();
     jobs = data.jobs;
+    if (searchByName) searchByName = new Map(cast.map(person => [person.name, profileSearchText(person)]));
   } catch {
     jobError = true;
   } finally {
@@ -1377,13 +1414,13 @@ async function start() {
   initViewportScrollbar();
   try {
     const read = async name => {
-      const response = await fetch('./data/' + name + '.json');
+      const response = await fetch('./data/' + name + '.json' + (name === 'cast' ? new URL(import.meta.url).search : ''));
       if (!response.ok) throw Error();
       return response.json();
     };
-    const [world, characters, portraits, context] = await Promise.all(
-      ['lore', 'cast', 'portraits', 'cast-context'].map(read),
-    );
+    const [world, characters, portraits, context] = await Promise.all([
+      ...['lore', 'cast', 'portraits', 'cast-context'].map(read), loadJobs(),
+    ]);
     lore = world;
     cast = characters;
     castContext = context;
