@@ -1,0 +1,64 @@
+/* Latin text and digits use Montserrat; Korean uses Paperlogy (matching NPSC · 탑 등반). */
+@font-face {
+  font-family: 'Montserrat';
+  src: url('./assets/fonts/Montserrat-latin-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Paperlogy';
+  src: local('Paperlogy'), local('페이퍼로지'),
+       url('./assets/fonts/Paperlogy-4Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Paperlogy';
+  src: local('Paperlogy Medium'),
+       url('./assets/fonts/Paperlogy-5Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Paperlogy';
+  src: local('Paperlogy SemiBold'),
+       url('./assets/fonts/Paperlogy-6SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Paperlogy';
+  src: local('Paperlogy Bold'),
+       url('./assets/fonts/Paperlogy-7Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Paperlogy';
+  src: local('Paperlogy ExtraBold'),
+       url('./assets/fonts/Paperlogy-8ExtraBold.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Paperlogy';
+  src: local('Paperlogy Black'),
+       url('./assets/fonts/Paperlogy-9Black.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --kr-font: 'Paperlogy', '페이퍼로지', 'Pretendard', 'Malgun Gothic', sans-serif;
+  --atlas-font: 'Montserrat', var(--kr-font);
+  --atlas-game-font: 'Montserrat', var(--kr-font);
+}

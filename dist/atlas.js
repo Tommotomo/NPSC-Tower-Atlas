@@ -1,0 +1,1147 @@
+import {escapeHTML as h, icon} from './ui/shared.js';
+import {themeButton} from './ui/theme.js';
+
+const MODE_KEY = 'npsc.atlas.layout-mode:v1';
+const WIDTH_KEY = 'npsc.atlas.layout-width:v1';
+const FONT_KEY = 'npsc.atlas.font-size:v1';
+const ROSTER_VIEW_KEY = 'npsc.atlas.roster-view:v1';
+
+const WIDTH_OPTIONS = [
+  {id: 'full', label: '전체', short: 'FULL', maxWidth: 'none'},
+  {id: 'wide', label: '넓음 1600px', short: '1600', maxWidth: '1600px'},
+  {id: 'normal', label: '보통 1400px', short: '1400', maxWidth: '1400px'},
+  {id: 'narrow', label: '좁게 1200px', short: '1200', maxWidth: '1200px'},
+];
+const FONT_SIZES = [12, 13, 14, 15, 16, 17, 18, 20];
+
+const CATEGORY_META = {
+  home: {code: '00 IDX', label: '브리핑'},
+  world: {code: '01 WLD', label: '세계'},
+  cities: {code: '02 CTY', label: '도시'},
+  society: {code: '03 SOC', label: '사회'},
+  systems: {code: '04 SYS', label: '시스템'},
+  people: {code: '05 NPC', label: '인물'},
+};
+
+const CITY_TIERS = {
+  bellgate: {code: '00F', zone: '탑 바깥', exits: ['redforge']},
+  redforge: {code: '01F', zone: '하층', exits: ['bellgate', 'sailport']},
+  sailport: {code: '02F', zone: '중층', exits: ['redforge', 'floodgarden']},
+  floodgarden: {code: '03F', zone: '상층', exits: ['sailport']},
+};
+
+// Canonical area visitors matching NPSC · 탑 등반 encounter routes.
+const CITY_ROUTES = {
+  bellgate: ['원새벽', '단우주', '위새봄', '편도아', '남라온', '하늘', '사공묵'],
+  redforge: ['백해든', '남라온', '강서하', '탁나비', '카인', '원새벽', '단우주', '채이레', '위재이'],
+  sailport: ['차무연', '사현서', '사현우', '도의현', '천태율', '원새벽', '채이레', '위재이', '연혜성', '주연호', '하늘'],
+  floodgarden: ['미리암', '모세', '단우주', '편도아', '남궁헌', '사현우', '도의현', '위새봄', '원새벽'],
+};
+
+const DESCRIPTIONS = {
+  world: '탑을 오르는 사람과 그곳에 사는 사람이 같은 길을 어떻게 쓰는지 살펴본다.',
+  cities: '탑 바깥의 성시부터 상층의 수몰 정원까지, 길을 따라 각 도시의 일상과 생업을 읽는다.',
+  society: '길을 보수하고 곡물을 나누고 빈집의 문을 여는 사람들의 약속.',
+  systems: '등반자의 판정부터 현장 준비와 동행에 이르기까지, 탑에서 통하는 규칙.',
+  people: '탑에서 만나는 27명의 동료와 주민들의 내력, 말투, 그리고 등반 전의 인연.',
+};
+
+const main = document.getElementById('main-content');
+const topControls = document.getElementById('top-controls');
+const root = document.documentElement;
+
+let lore, cast, castContext, portraitByName, searchByName, codeByName, citiesByPerson;
+let filter = '';
+let query = '';
+let focusReading = false;
+let currentRoute = {part: 'home', id: ''};
+
+let atlasMode = root.dataset.atlasMode === 'reader' ? 'reader' : 'console';
+let layoutWidth = WIDTH_OPTIONS.some(w => w.id === root.dataset.layoutWidth)
+  ? root.dataset.layoutWidth
+  : (atlasMode === 'reader' ? 'normal' : 'full');
+let fontSize = (() => {
+  const n = Number(localStorage.getItem(FONT_KEY));
+  return FONT_SIZES.includes(n) ? n : 15;
+})();
+let rosterView = (() => {
+  try { return localStorage.getItem(ROSTER_VIEW_KEY) === 'table' ? 'table' : 'cards'; }
+  catch { return 'cards'; }
+})();
+
+const url = (part, id = '') => '#' + part + (id ? '/' + encodeURIComponent(id) : '');
+const normalizeSearch = text => String(text ?? '').normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/gu, ' ').trim();
+
+function showToast(badge, message) {
+  const host = document.getElementById('toast-container');
+  if (!host) return;
+  const toast = document.createElement('div');
+  toast.className = 'dossier-toast';
+  toast.innerHTML = `<span class="dossier-toast-badge dossier-mono">${h(badge)}</span><span>${h(message)}</span>`;
+  host.replaceChildren(toast);
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.remove(), 2200);
+}
+
+function applyDisplayState() {
+  root.dataset.atlasMode = atlasMode;
+  root.dataset.layoutWidth = layoutWidth;
+  const widthObj = WIDTH_OPTIONS.find(w => w.id === layoutWidth) || WIDTH_OPTIONS[0];
+  root.style.setProperty('--layout-max-width', widthObj.maxWidth);
+  root.style.setProperty('--atlas-body-size', fontSize + 'px');
+}
+
+function setAtlasMode(next) {
+  if (next !== 'console' && next !== 'reader') return;
+  if (atlasMode === next) return;
+  atlasMode = next;
+  focusReading = false;
+  try { localStorage.setItem(MODE_KEY, atlasMode); } catch {}
+  if (!localStorage.getItem(WIDTH_KEY)) {
+    layoutWidth = atlasMode === 'reader' ? 'normal' : 'full';
+  }
+  applyDisplayState();
+  renderTopControls();
+  renderCurrentRoute(false);
+  showToast(
+    atlasMode === 'console' ? 'PROPOSAL A' : 'PROPOSAL B',
+    atlasMode === 'console' ? '안 A · 3열 택티컬 아카이브 콘솔 모드' : '안 B · 2단 컴팩트 도시에 리포지토리 모드',
+  );
+}
+
+function setLayoutWidth(next) {
+  const found = WIDTH_OPTIONS.find(w => w.id === next);
+  if (!found) return;
+  layoutWidth = found.id;
+  try { localStorage.setItem(WIDTH_KEY, layoutWidth); } catch {}
+  applyDisplayState();
+  syncDisplayControls();
+  showToast('LAYOUT', `화면 너비: ${found.label}`);
+}
+
+function setFontSize(next) {
+  const num = Number(next);
+  if (!FONT_SIZES.includes(num)) return;
+  fontSize = num;
+  try { localStorage.setItem(FONT_KEY, String(fontSize)); } catch {}
+  applyDisplayState();
+  syncDisplayControls();
+  showToast('FONT SIZE', `본문 글자 크기: ${fontSize}px`);
+}
+
+function syncDisplayControls() {
+  document.querySelectorAll('[data-act="set-mode"]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.mode === atlasMode));
+  });
+  document.querySelectorAll('[data-atlas-width]').forEach(sel => {
+    if (sel.value !== layoutWidth) sel.value = layoutWidth;
+  });
+  document.querySelectorAll('[data-atlas-font]').forEach(sel => {
+    if (sel.value !== String(fontSize)) sel.value = String(fontSize);
+  });
+}
+
+function renderTopControls() {
+  const widthOpts = WIDTH_OPTIONS.map(w =>
+    `<option value="${h(w.id)}"${w.id === layoutWidth ? ' selected' : ''}>${h(w.short)}</option>`
+  ).join('');
+  topControls.innerHTML = `
+    <div class="mode-switch" role="group" aria-label="디자인 개선안 전환">
+      <button type="button" class="mode-btn dossier-mono" data-act="set-mode" data-mode="console" aria-pressed="${atlasMode === 'console'}" title="안 A · 3열 택티컬 아카이브 콘솔">A · CONSOLE</button>
+      <button type="button" class="mode-btn dossier-mono" data-act="set-mode" data-mode="reader" aria-pressed="${atlasMode === 'reader'}" title="안 B · 2단 컴팩트 도시에 리포지토리">B · READER</button>
+    </div>
+    <label class="top-width-picker" title="헤더 및 본문 최대 가로 너비">
+      <span class="dossier-mono top-picker-k">W</span>
+      <select class="top-mini-select dossier-mono" data-atlas-width aria-label="화면 가로 너비">${widthOpts}</select>
+    </label>
+    <a class="topbutton top-play-btn dossier-mono" href="https://tommotomo.github.io/NPSC-Tower-Game/" target="_blank" rel="noopener noreferrer" title="NPSC · 탑 등반 플레이">PLAY ↗</a>
+    ${themeButton()}
+  `;
+}
+
+function fontPickerHTML() {
+  const opts = FONT_SIZES.map(size =>
+    `<option value="${size}"${size === fontSize ? ' selected' : ''}>${size}px</option>`
+  ).join('');
+  return `<label class="stage-font-picker" title="본문 글자 크기">
+    <span class="dossier-mono stage-font-k">FONT</span>
+    <select class="stage-font-select dossier-mono" data-atlas-font aria-label="본문 글자 크기">${opts}</select>
+  </label>`;
+}
+
+function cityPicture(city, attrs = '') {
+  return `<img src="./assets/${encodeURIComponent(city.id)}.webp" alt="${h(city.name + '의 풍경')}" ${attrs}>`;
+}
+
+function personImage(person, attrs = '') {
+  const asset = portraitByName.get(person.name)?.asset;
+  if (!asset) return '<span class="portrait-fallback dossier-mono">' + h(person.name.slice(0, 2)) + '</span>';
+  return `<img src="./assets/portraits/${encodeURIComponent(asset.replace(/^portraits\//, ''))}" alt="${h(person.name + '의 NPSC 원전 초상')}" ${attrs}>`;
+}
+
+function paragraphs(lines) {
+  return (lines || []).map(line => `<p>${h(line)}</p>`).join('');
+}
+
+function dialogueQuotes(lines) {
+  return (lines || []).map(line => `<blockquote class="dossier-quote"><p>${h(line)}</p></blockquote>`).join('');
+}
+
+function groupDisclosure(name, open = false) {
+  const group = castContext.groups[name];
+  if (!group) return '';
+  return `<details class="dossier-disclosure"${open ? ' open' : ''}>
+    <summary class="dossier-disclosure-summary"><span class="dossier-mono disc-tag">FACTION</span><strong>${h(name)} · ${h(group.title)}</strong></summary>
+    <div class="dossier-disclosure-body">${paragraphs(group.paragraphs)}</div>
+  </details>`;
+}
+
+function unattributedDisclosure(note) {
+  if (!note) return '';
+  return `<details class="dossier-disclosure">
+    <summary class="dossier-disclosure-summary"><span class="dossier-mono disc-tag">ARCHIVE</span><strong>귀속 미정 원문</strong></summary>
+    <div class="dossier-disclosure-body">
+      <p class="source-context">${h(note.note)}</p>
+      <h4>행동 양식</h4>${paragraphs(note.behavior)}
+      <h4>말투 샘플</h4>${dialogueQuotes(note.speech)}
+    </div>
+  </details>`;
+}
+
+function profileSearchText(person) {
+  const p = person.profile;
+  const group = castContext.groups[person.group];
+  return normalizeSearch([
+    codeByName.get(person.name), person.name, person.group, person.role, person.summary, ...(person.details || []),
+    p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
+    ...(person.relationships || []).flatMap(r => [r.name, r.note, ...(r.paragraphs || [])]),
+    ...(group ? [group.title, ...(group.paragraphs || [])] : []),
+    ...(citiesByPerson.get(person.name) || []).map(id => lore.cities.find(c => c.id === id)?.name),
+  ].filter(Boolean).join(' '));
+}
+
+function filteredCast() {
+  const term = normalizeSearch(query);
+  return cast.filter(p => (!filter || p.group === filter) && searchByName.get(p.name).includes(term));
+}
+
+function cityRouteStrip(currentId = '') {
+  return `<nav class="tier-strip" aria-label="층별 주요 도시">${lore.cities.map(city => {
+    const tier = CITY_TIERS[city.id] || {code: '--', zone: ''};
+    return `<a class="tier-node${city.id === currentId ? ' is-current' : ''}" href="${url('cities', city.id)}"${city.id === currentId ? ' aria-current="page"' : ''}>
+      <span class="tier-diamond" aria-hidden="true"></span>
+      <span class="tier-copy"><span class="dossier-mono tier-code">${h(tier.code)} // ${h(tier.zone)}</span><strong>${h(city.name)}</strong></span>
+    </a>`;
+  }).join('')}</nav>`;
+}
+
+function cityCard(city) {
+  const tier = CITY_TIERS[city.id] || {code: '--', zone: ''};
+  const visitors = (CITY_ROUTES[city.id] || []).length;
+  return `<a class="sector-card" href="${url('cities', city.id)}">
+    <figure class="sector-card-art">
+      ${cityPicture(city, 'decoding="async"')}
+      <span class="sector-badge dossier-mono">${h(tier.code)} · ${h(tier.zone)}</span>
+    </figure>
+    <div class="sector-card-body">
+      <div class="sector-card-head">
+        <h3>${h(city.name)}</h3>
+        <span class="dossier-mono sector-meta">${visitors} NPC · ${city.sections.length} SEC</span>
+      </div>
+      <p>${h(city.lead)}</p>
+    </div>
+  </a>`;
+}
+
+function personCard(person, {compact = false} = {}) {
+  const code = codeByName.get(person.name);
+  const relCount = person.relationships?.length || 0;
+  return `<a class="op-card${compact ? ' is-compact' : ''}" href="${url('people', person.name)}">
+    <figure class="op-card-art">
+      ${personImage(person, 'decoding="async"')}
+      <span class="op-card-code dossier-mono">${h(code)}</span>
+    </figure>
+    <div class="op-card-body">
+      <div class="op-card-sub dossier-mono">${h(person.group)}</div>
+      <div class="op-card-head">
+        <h3>${h(person.name)}</h3>
+        ${relCount ? `<span class="op-rel-pill dossier-mono">REL ${relCount}</span>` : ''}
+      </div>
+      <p>${h(person.role)}</p>
+    </div>
+  </a>`;
+}
+
+function personTable(list) {
+  if (!list.length) return '<p class="empty-box">일치하는 인물이 없습니다. 다른 이름이나 키워드로 검색해 보세요.</p>';
+  return `<div class="dossier-table-wrap"><table class="dossier-table">
+    <thead><tr><th class="dossier-mono">CODE</th><th>인물</th><th>소속</th><th>직무</th><th>개요</th><th class="dossier-mono">REL</th></tr></thead>
+    <tbody>${list.map(person => {
+      const code = codeByName.get(person.name);
+      return `<tr data-href="${url('people', person.name)}">
+        <td class="dossier-mono cell-code">${h(code)}</td>
+        <td class="cell-person"><a href="${url('people', person.name)}"><span class="mini-avatar">${personImage(person, 'decoding="async"')}</span><strong>${h(person.name)}</strong></a></td>
+        <td class="cell-group"><span class="inline-tag">${h(person.group)}</span></td>
+        <td class="cell-role">${h(person.role)}</td>
+        <td class="cell-summary">${h(person.summary)}</td>
+        <td class="dossier-mono cell-rel">${person.relationships?.length || 0}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+function recordRows(part, rows) {
+  return `<div class="dossier-list">${rows.map((row, idx) => `
+    <a class="dossier-row" href="${url(part, row.id)}">
+      <span class="dossier-mono row-code">${String(idx + 1).padStart(2, '0')}</span>
+      <strong>${h(row.name || row.title)}</strong>
+      <span class="row-lead">${h(row.lead)}</span>
+      <span class="dossier-mono row-arrow" aria-hidden="true">→</span>
+    </a>`).join('')}</div>`;
+}
+
+function sectionsHTML(record) {
+  return record.sections.map((sec, i) => `
+    <section class="dossier-chapter" id="section-${i}">
+      <header class="chapter-head">
+        <span class="dossier-mono chapter-num">${String(i + 1).padStart(2, '0')}</span>
+        <h2>${h(sec.title)}</h2>
+      </header>
+      <div class="chapter-prose">${String(sec.text).split(/\n+/).map(p => `<p>${h(p)}</p>`).join('')}</div>
+    </section>`).join('');
+}
+
+function adjacentNav(part, list, currentItem, labelKey = 'title', idKey = 'id') {
+  const i = list.indexOf(currentItem);
+  const prev = list[i - 1];
+  const next = list[i + 1];
+  const itemLink = (item, tag, arrow) => item
+    ? `<a class="adj-link" href="${url(part, item[idKey])}"><span class="dossier-mono adj-k">${arrow} ${tag}</span><strong>${h(item[labelKey] || item.name)}</strong></a>`
+    : '<span class="adj-empty"></span>';
+  return `<nav class="adjacent-bar" aria-label="앞뒤 항목">${itemLink(prev, 'PREV', '←')}${itemLink(next, 'NEXT', '→')}</nav>`;
+}
+
+function relationSection(person) {
+  if (!person.relationships?.length) return '';
+  return `<section class="dossier-chapter" id="sec-relations">
+    <header class="chapter-head">
+      <span class="dossier-mono chapter-num">REL</span>
+      <h2>${h(castContext.relationshipTitle)}</h2>
+    </header>
+    <p class="chapter-note">${h(castContext.relationshipIntro)}</p>
+    <div class="relation-cards">${person.relationships.map(rel => {
+      const target = cast.find(c => c.name === rel.name);
+      return `<article class="relation-card">
+        <header class="relation-card-head">
+          <a class="relation-link" href="${url('people', rel.name)}">
+            <span class="mini-avatar">${target ? personImage(target, 'decoding="async"') : ''}</span>
+            <span><strong>${h(rel.name)}</strong><small class="dossier-mono">${h(target ? codeByName.get(target.name) + ' · ' + target.role : '인물')}</small></span>
+          </a>
+          <span class="dossier-mono relation-jump">OPEN ↗</span>
+        </header>
+        <p class="relation-note">${h(rel.note)}</p>
+        <div class="chapter-prose">${paragraphs(rel.paragraphs)}</div>
+      </article>`;
+    }).join('')}</div>
+  </section>`;
+}
+
+function cityResidentsChips(cityId) {
+  const names = CITY_ROUTES[cityId] || [];
+  if (!names.length) return '';
+  return `<div class="resident-chips">${names.map(name => {
+    const person = cast.find(p => p.name === name);
+    if (!person) return '';
+    return `<a class="resident-chip" href="${url('people', person.name)}">
+      <span class="mini-avatar">${personImage(person, 'decoding="async"')}</span>
+      <span class="resident-copy"><strong>${h(person.name)}</strong><small>${h(person.role)}</small></span>
+    </a>`;
+  }).join('')}</div>`;
+}
+
+function personCityChips(personName) {
+  const ids = citiesByPerson.get(personName) || [];
+  if (!ids.length) return '<span class="muted-val">기록된 고정 구역 없음</span>';
+  return `<div class="city-chip-row">${ids.map(id => {
+    const city = lore.cities.find(c => c.id === id);
+    const tier = CITY_TIERS[id];
+    if (!city) return '';
+    return `<a class="sector-chip dossier-mono" href="${url('cities', id)}">${h(tier.code)} ${h(city.name)}</a>`;
+  }).join('')}</div>`;
+}
+
+/* ============================================================================
+   PROPOSAL A — TACTICAL ARCHIVE CONSOLE (3-COLUMN 100vh WORKSPACE)
+   ============================================================================ */
+
+function consoleLeftRail(part, id) {
+  if (part === 'people') {
+    const groups = [...new Set(cast.map(p => p.group))];
+    const list = filteredCast();
+    return `<aside class="console-rail dossier-panel" aria-label="인물 인덱스">
+      <header class="panel-head hatch-strip">
+        <span class="dossier-mono">[ ↘ ROSTER // 27 NPCS ]</span>
+        <span class="dossier-mono panel-count" id="rail-count">${list.length} / ${cast.length}</span>
+      </header>
+      <div class="rail-tools">
+        <label class="rail-search">${icon('search')}<span class="sr-only">인물 검색</span>
+          <input type="search" id="atlas-search" data-atlas-search placeholder="이름·역할·설정 검색…" autocomplete="off" value="${h(query)}">
+        </label>
+        <div class="rail-filter-chips" role="group" aria-label="소속 필터">
+          ${['', ...groups].map(g => `<button type="button" class="filter-chip" data-group="${h(g)}" aria-pressed="${g === filter}">${h(g || '전체')}</button>`).join('')}
+        </div>
+      </div>
+      <nav class="rail-list" id="console-roster-list" aria-label="인물 목록">${consoleRosterRows(list, id)}</nav>
+    </aside>`;
+  }
+
+  if (part === 'cities') {
+    const activeCity = id && lore.cities.find(c => c.id === id);
+    const tierTree = [...lore.cities].reverse().map(city => {
+      const tier = CITY_TIERS[city.id];
+      const active = city.id === id;
+      return `<a class="rail-tier-item${active ? ' is-active' : ''}" href="${url('cities', city.id)}"${active ? ' aria-current="page"' : ''}>
+        <span class="rail-tier-thumb">${cityPicture(city, 'decoding="async"')}</span>
+        <span class="rail-tier-copy">
+          <span class="dossier-mono rail-tier-code">${h(tier.code)} // ${h(tier.zone)}</span>
+          <strong>${h(city.name)}</strong>
+          <small>${(CITY_ROUTES[city.id] || []).length}명 활동</small>
+        </span>
+      </a>`;
+    }).join('');
+    const anchors = activeCity
+      ? `<div class="rail-section-label dossier-mono">SECTION ANCHORS</div>
+         <div class="rail-anchors">${activeCity.sections.map((s, idx) =>
+           `<a class="rail-anchor" data-scroll-target="section-${idx}" href="#section-${idx}"><span class="dossier-mono">${String(idx + 1).padStart(2, '0')}</span><span>${h(s.title)}</span></a>`
+         ).join('')}</div>`
+      : '';
+    return `<aside class="console-rail dossier-panel" aria-label="탑 층별 단면 및 도시 목차">
+      <header class="panel-head hatch-strip">
+        <span class="dossier-mono">[ ↘ ELEVATION ]</span>
+        <span class="dossier-mono panel-count">00F–03F</span>
+      </header>
+      <div class="rail-scroll">
+        <div class="rail-section-label dossier-mono">VERTICAL TOWER TIERS</div>
+        <nav class="rail-tier-stack" aria-label="층별 도시">${tierTree}</nav>
+        ${anchors}
+      </div>
+    </aside>`;
+  }
+
+  // Home / World / Society / Systems -> Full Archive Tree
+  const treeParts = [
+    ['world', '01 WLD · 탑의 세계', lore.world],
+    ['cities', '02 CTY · 주요 도시', lore.cities],
+    ['society', '03 SOC · 탑의 사회', lore.society],
+    ['systems', '04 SYS · 등반 시스템', lore.systems],
+  ];
+  const activeRecord = ['world', 'society', 'systems'].includes(part) && id
+    ? lore[part].find(r => r.id === id)
+    : null;
+  const sectionsNav = activeRecord
+    ? `<div class="rail-section-label dossier-mono">IN THIS RECORD</div>
+       <div class="rail-anchors">${activeRecord.sections.map((s, idx) =>
+         `<a class="rail-anchor" data-scroll-target="section-${idx}" href="#section-${idx}"><span class="dossier-mono">${String(idx + 1).padStart(2, '0')}</span><span>${h(s.title)}</span></a>`
+       ).join('')}</div>`
+    : '';
+  return `<aside class="console-rail dossier-panel" aria-label="아카이브 전체 색인">
+    <header class="panel-head hatch-strip">
+      <span class="dossier-mono">[ ↘ ARCHIVE TREE ]</span>
+      <span class="dossier-mono panel-count">17 DOCS</span>
+    </header>
+    <div class="rail-scroll">
+      <a class="rail-home-link${part === 'home' ? ' is-active' : ''}" href="#home"><span class="dossier-mono">00</span><strong>아카이브 브리핑 홈</strong></a>
+      ${treeParts.map(([key, heading, rows]) => `
+        <div class="rail-group">
+          <a class="rail-group-head dossier-mono${part === key && !id ? ' is-active' : ''}" href="${url(key)}">
+            <span>${h(heading)}</span><span>${String(rows.length).padStart(2, '0')}</span>
+          </a>
+          <div class="rail-group-items">${rows.map(row => {
+            const active = part === key && id === row.id;
+            return `<a class="rail-doc-link${active ? ' is-active' : ''}" href="${url(key, row.id)}"${active ? ' aria-current="page"' : ''}>${h(row.name || row.title)}</a>`;
+          }).join('')}</div>
+        </div>`).join('')}
+      <div class="rail-group">
+        <a class="rail-group-head dossier-mono" href="#people"><span>05 NPC · 인물 명부</span><span>${cast.length}</span></a>
+      </div>
+      ${sectionsNav}
+    </div>
+  </aside>`;
+}
+
+function consoleRosterRows(list, activeName = '') {
+  if (!list.length) return '<p class="rail-empty">검색 결과 없음</p>';
+  return list.map(person => {
+    const active = person.name === activeName;
+    return `<a class="rail-op-row${active ? ' is-active' : ''}" href="${url('people', person.name)}"${active ? ' aria-current="page"' : ''}>
+      <span class="mini-avatar">${personImage(person, 'decoding="async"')}</span>
+      <span class="rail-op-copy">
+        <span class="rail-op-top"><strong>${h(person.name)}</strong><span class="dossier-mono rail-op-code">${h(codeByName.get(person.name))}</span></span>
+        <small>${h(person.role)}</small>
+      </span>
+    </a>`;
+  }).join('');
+}
+
+function consoleRightIntel(part, id) {
+  if (part === 'people' && id) {
+    const person = cast.find(p => p.name === id);
+    if (person) {
+      const p = person.profile;
+      const code = codeByName.get(person.name);
+      return `<aside class="console-intel dossier-panel" aria-label="인물 메타 인텔">
+        <header class="panel-head hatch-strip">
+          <span class="dossier-mono">[ ↘ OPERATOR // ${h(code)} ]</span>
+          <span class="dossier-mono panel-sub-pill">${h(person.group)}</span>
+        </header>
+        <div class="intel-scroll">
+          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">NPSC CANON PORTRAIT · ${h(code)}</figcaption></figure>
+          <dl class="intel-kv">
+            <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
+            <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
+            <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
+            <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
+          </dl>
+          ${p.speech?.length ? `<div class="intel-block"><div class="intel-block-label dossier-mono">VOICE SAMPLES (${p.speech.length})</div>${dialogueQuotes(p.speech)}</div>` : ''}
+          ${person.relationships?.length ? `<div class="intel-block"><div class="intel-block-label dossier-mono">LINKED PERSONNEL (${person.relationships.length})</div>
+            <div class="intel-rel-list">${person.relationships.map(rel => {
+              const target = cast.find(c => c.name === rel.name);
+              return `<a class="intel-rel-chip" href="${url('people', rel.name)}">
+                <span class="mini-avatar">${target ? personImage(target, 'decoding="async"') : ''}</span>
+                <span class="intel-rel-copy"><strong>${h(rel.name)}</strong><small>${h(rel.note)}</small></span>
+              </a>`;
+            }).join('')}</div></div>` : ''}
+          ${adjacentNav('people', cast, person, 'name', 'name')}
+        </div>
+      </aside>`;
+    }
+  }
+
+  if (part === 'cities' && id) {
+    const city = lore.cities.find(c => c.id === id);
+    if (city) {
+      const tier = CITY_TIERS[city.id];
+      const linked = tier.exits.map(ex => lore.cities.find(c => c.id === ex)).filter(Boolean);
+      return `<aside class="console-intel dossier-panel" aria-label="구역 인텔">
+        <header class="panel-head hatch-strip">
+          <span class="dossier-mono">[ ↘ SECTOR INTEL // ${h(tier.code)} ]</span>
+          <span class="dossier-mono panel-sub-pill">${h(tier.zone)}</span>
+        </header>
+        <div class="intel-scroll">
+          <dl class="intel-kv">
+            <div><dt class="dossier-mono">SECTOR</dt><dd><strong>${h(city.name)}</strong></dd></div>
+            <div><dt class="dossier-mono">CLASS</dt><dd>${h(city.kind)}</dd></div>
+            <div><dt class="dossier-mono">LINKED</dt><dd><div class="city-chip-row">${linked.map(c => `<a class="sector-chip dossier-mono" href="${url('cities', c.id)}">↗ ${h(CITY_TIERS[c.id].code)} ${h(c.name)}</a>`).join('')}</div></dd></div>
+          </dl>
+          <div class="intel-block">
+            <div class="intel-block-label dossier-mono">ACTIVE PERSONNEL (${(CITY_ROUTES[city.id] || []).length})</div>
+            ${cityResidentsChips(city.id)}
+          </div>
+          ${adjacentNav('cities', lore.cities, city, 'name', 'id')}
+        </div>
+      </aside>`;
+    }
+  }
+
+  // General Archive Telemetry Panel
+  const groups = [...new Set(cast.map(p => p.group))];
+  const spotlight = cast.find(p => p.name === '남라온') || cast[0];
+  return `<aside class="console-intel dossier-panel" aria-label="도시록 텔레메트리">
+    <header class="panel-head hatch-strip">
+      <span class="dossier-mono">[ ↘ ATLAS TELEMETRY ]</span>
+      <span class="dossier-mono panel-sub-pill">LIVE DB</span>
+    </header>
+    <div class="intel-scroll">
+      <div class="telemetry-grid">
+        <a class="tele-box" href="#cities"><strong class="dossier-mono">04</strong><span class="dossier-mono">CITIES</span></a>
+        <a class="tele-box" href="#people"><strong class="dossier-mono">${cast.length}</strong><span class="dossier-mono">NPCS</span></a>
+        <a class="tele-box" href="#society"><strong class="dossier-mono">${String(lore.world.length + lore.society.length + lore.systems.length).padStart(2, '0')}</strong><span class="dossier-mono">DOCS</span></a>
+        <a class="tele-box" href="#people"><strong class="dossier-mono">0${groups.length}</strong><span class="dossier-mono">GROUPS</span></a>
+      </div>
+      <div class="intel-block">
+        <div class="intel-block-label dossier-mono">FACTION DISTRIBUTION</div>
+        <div class="faction-bars">${groups.map(g => {
+          const count = cast.filter(p => p.group === g).length;
+          const pct = Math.round((count / cast.length) * 100);
+          return `<button type="button" class="faction-bar-row" data-jump-group="${h(g)}">
+            <span class="faction-bar-top"><strong>${h(g)}</strong><span class="dossier-mono">${count}명</span></span>
+            <span class="faction-track"><span class="faction-fill" style="width:${pct}%"></span></span>
+          </button>`;
+        }).join('')}</div>
+      </div>
+      <div class="intel-block">
+        <div class="intel-block-label dossier-mono">SPOTLIGHT DOSSIER</div>
+        <a class="intel-rel-chip" href="${url('people', spotlight.name)}">
+          <span class="mini-avatar">${personImage(spotlight, 'decoding="async"')}</span>
+          <span class="intel-rel-copy"><strong>${h(spotlight.name)} · ${h(codeByName.get(spotlight.name))}</strong><small>${h(spotlight.role)}</small></span>
+        </a>
+      </div>
+      <div class="intel-block">
+        <div class="intel-block-label dossier-mono">COMPANION APP</div>
+        <a class="intel-cta dossier-mono" href="https://tommotomo.github.io/NPSC-Tower-Game/" target="_blank" rel="noopener noreferrer">NPSC · 탑 등반 플레이 ↗</a>
+      </div>
+    </div>
+  </aside>`;
+}
+
+function consoleStageBody(part, id) {
+  if (part === 'home') {
+    const city = lore.cities.find(c => c.id === 'bellgate') || lore.cities[0];
+    const opening = lore.world[0];
+    const featured = ['차무연', '남라온', '채이레', '모세', '편도아', '백해든']
+      .map(name => cast.find(p => p.name === name)).filter(Boolean);
+    return `
+      <section class="dossier-hero is-console">
+        ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
+        <div class="hero-overlay">
+          <span class="hero-kicker dossier-mono">[ ↘ 00F // ${h(city.kind)} ]</span>
+          <h1>탑 아래, <em>${h(city.name)}</em></h1>
+          <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. 네 도시와 27명의 기록이 이곳에서 이어진다.</p>
+          <div class="hero-actions">
+            <a class="cta-btn primary" href="${url('cities', city.id)}">종문성 기록 열기 →</a>
+            <a class="cta-btn secondary" href="#people">인물 27명 명부</a>
+          </div>
+        </div>
+      </section>
+      ${cityRouteStrip()}
+      <section class="brief-callout">
+        <div><span class="dossier-mono callout-k">WORLDVIEW // 01</span><h2>${h(opening.title)}</h2></div>
+        <div><p>${h(opening.lead)}</p><a class="inline-link dossier-mono" href="${url('world', opening.id)}">세계관 전문 읽기 →</a></div>
+      </section>
+      <section class="deck-block">
+        <header class="deck-head"><h2>네 도시의 풍경</h2><a class="inline-link dossier-mono" href="#cities">ALL 04 →</a></header>
+        <div class="sector-grid is-console">${lore.cities.map(cityCard).join('')}</div>
+      </section>
+      <section class="deck-block">
+        <header class="deck-head"><h2>주요 인물 도시에</h2><a class="inline-link dossier-mono" href="#people">ALL ${cast.length} →</a></header>
+        <div class="op-grid is-featured-console">${featured.map(p => personCard(p, {compact: true})).join('')}</div>
+      </section>
+      <div class="split-tables">
+        <section class="deck-block"><header class="deck-head"><h2>탑의 사회</h2><a class="inline-link dossier-mono" href="#society">ALL 05 →</a></header>${recordRows('society', lore.society)}</section>
+        <section class="deck-block"><header class="deck-head"><h2>등반 시스템</h2><a class="inline-link dossier-mono" href="#systems">ALL 05 →</a></header>${recordRows('systems', lore.systems)}</section>
+      </div>`;
+  }
+
+  if (part === 'cities') {
+    if (!id) {
+      return `${cityRouteStrip()}
+        <p class="standfirst-bar">${h(DESCRIPTIONS.cities)}</p>
+        <div class="sector-grid is-console">${lore.cities.map(cityCard).join('')}</div>`;
+    }
+    const city = lore.cities.find(c => c.id === id);
+    if (!city) return missingView();
+    const tier = CITY_TIERS[city.id];
+    return `
+      <section class="dossier-hero is-city-console">
+        ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
+        <div class="hero-overlay">
+          <span class="hero-kicker dossier-mono">[ ↘ ${h(tier.code)} // ${h(city.kind)} ]</span>
+          <h1>${h(city.name)}</h1>
+        </div>
+      </section>
+      ${cityRouteStrip(city.id)}
+      <p class="standfirst-bar">${h(city.lead)}</p>
+      <div class="article-body">${sectionsHTML(city)}${adjacentNav('cities', lore.cities, city, 'name', 'id')}</div>`;
+  }
+
+  if (['world', 'society', 'systems'].includes(part)) {
+    const records = lore[part];
+    if (!id) {
+      return `<p class="standfirst-bar">${h(DESCRIPTIONS[part])}</p>
+        <div class="chapter-tile-grid">${records.map((r, idx) => `
+          <a class="chapter-card" href="${url(part, r.id)}">
+            <div class="chapter-card-top dossier-mono"><span>${h(CATEGORY_META[part].code)} · ${String(idx + 1).padStart(2, '0')}</span><span>${r.sections.length} SEC</span></div>
+            <h3>${h(r.title)}</h3>
+            <p>${h(r.lead)}</p>
+            <span class="inline-link dossier-mono">문서 열기 →</span>
+          </a>`).join('')}</div>`;
+    }
+    const record = records.find(r => r.id === id);
+    if (!record) return missingView();
+    return `<div class="doc-banner">
+        <span class="dossier-mono doc-kicker">${h(CATEGORY_META[part].code)} // ${h(CATEGORY_META[part].label)}</span>
+        <h1>${h(record.title)}</h1>
+        <p class="standfirst-bar">${h(record.lead)}</p>
+      </div>
+      <div class="article-body">${sectionsHTML(record)}${adjacentNav(part, records, record, 'title', 'id')}</div>`;
+  }
+
+  if (part === 'people') {
+    if (!id) {
+      const list = filteredCast();
+      return `<div class="roster-bar">
+          <p class="roster-lead">${h(DESCRIPTIONS.people)}</p>
+          <div class="view-switch" role="group" aria-label="명부 보기 형식">
+            <button type="button" class="view-btn dossier-mono" data-roster-view="cards" aria-pressed="${rosterView === 'cards'}">CARDS</button>
+            <button type="button" class="view-btn dossier-mono" data-roster-view="table" aria-pressed="${rosterView === 'table'}">TABLE</button>
+          </div>
+        </div>
+        <div id="roster-group-box">${groupDisclosure(filter, Boolean(filter))}</div>
+        ${unattributedDisclosure(castContext.unattributed)}
+        <div id="roster-output">${rosterView === 'table' ? personTable(list) : `<div class="op-grid is-console-roster">${list.length ? list.map(p => personCard(p, {compact: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>`;
+    }
+    const person = cast.find(p => p.name === id);
+    if (!person) return missingView();
+    const p = person.profile;
+    const code = codeByName.get(person.name);
+    const backgroundLines = p.brief
+      ? [...new Set([p.brief, person.summary, ...(person.details || [])].filter(Boolean))]
+      : p.background;
+    const backgroundTitle = p.brief ? '배역 기록' : '배경';
+    return `<div class="op-dossier-head">
+        <div class="op-dossier-kicker dossier-mono">${h(code)} // ${h(person.group)}</div>
+        <h1>${h(person.name)}</h1>
+        <p class="op-dossier-role">${h(p.title || person.role)}</p>
+        <p class="standfirst-bar">${h(person.summary)}</p>
+      </div>
+      <div class="article-body">
+        ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
+        ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
+        ${p.behavior?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">03</span><h2>행동 양식</h2></header><div class="chapter-prose">${paragraphs(p.behavior)}</div></section>` : ''}
+        ${relationSection(person)}
+        ${groupDisclosure(person.group)}
+      </div>`;
+  }
+  return missingView();
+}
+
+function renderConsoleLayout(part, id, pageLabel) {
+  const code = CATEGORY_META[part]?.code || 'ATLAS';
+  return `<div class="console-desk${focusReading ? ' is-focused' : ''}">
+    ${consoleLeftRail(part, id)}
+    <section class="console-stage dossier-panel" aria-label="도시에 열람 영역">
+      <header class="panel-head hatch-strip stage-head">
+        <h2 class="dossier-mono stage-code-title">[ ↘ ${h(code)} // ${h(pageLabel)} ]</h2>
+        <div class="stage-head-tools">
+          ${fontPickerHTML()}
+          <button type="button" class="stage-focus-btn dossier-mono" data-act="toggle-focus" aria-pressed="${focusReading}" title="좌우 패널 접고 본문 집중">${focusReading ? 'GRID' : 'FOCUS'}</button>
+        </div>
+      </header>
+      <div class="console-stage-body" id="stage-scroll">${consoleStageBody(part, id)}</div>
+    </section>
+    ${consoleRightIntel(part, id)}
+  </div>`;
+}
+
+/* ============================================================================
+   PROPOSAL B — COMPACT DOSSIER REPOSITORY (2-COLUMN FOCUSED READER)
+   ============================================================================ */
+
+function readerHome() {
+  const city = lore.cities.find(c => c.id === 'bellgate') || lore.cities[0];
+  const opening = lore.world[0];
+  const featured = ['차무연', '남라온', '채이레', '모세', '편도아', '백해든']
+    .map(name => cast.find(p => p.name === name)).filter(Boolean);
+  return `<div class="reader-wrap">
+    <section class="dossier-hero is-reader">
+      ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
+      <div class="hero-overlay">
+        <span class="hero-kicker dossier-mono">[ ↘ 00F // ${h(city.kind)} ]</span>
+        <h1>탑 아래, <em>${h(city.name)}</em></h1>
+        <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. 네 도시와 27명의 인물 기록을 한곳에 모았다.</p>
+        <div class="hero-actions">
+          <a class="cta-btn primary" href="${url('cities', city.id)}">종문성 둘러보기 →</a>
+          <a class="cta-btn secondary" href="#people">인물 명부 (27명)</a>
+        </div>
+      </div>
+    </section>
+    ${cityRouteStrip()}
+    <section class="brief-callout is-reader">
+      <div><span class="dossier-mono callout-k">01 WLD // 세계관</span><h2>${h(opening.title)}</h2></div>
+      <div><p>${h(opening.lead)}</p><a class="inline-link dossier-mono" href="${url('world', opening.id)}">탑의 세계 읽기 →</a></div>
+    </section>
+    <section class="deck-block">
+      <header class="deck-head"><h2>네 도시의 풍경</h2><a class="inline-link dossier-mono" href="#cities">도시 전체 보기 →</a></header>
+      <div class="sector-grid is-reader">${lore.cities.map(cityCard).join('')}</div>
+    </section>
+    <section class="deck-block">
+      <header class="deck-head"><h2>탑을 살아가는 사람들</h2><a class="inline-link dossier-mono" href="#people">인물 전체 보기 (${cast.length}) →</a></header>
+      <div class="op-grid is-reader-featured">${featured.map(p => personCard(p, {compact: true})).join('')}</div>
+    </section>
+    <div class="split-tables">
+      <section class="deck-block"><header class="deck-head"><h2>탑의 사회</h2><a class="inline-link dossier-mono" href="#society">전체 보기 →</a></header>${recordRows('society', lore.society)}</section>
+      <section class="deck-block"><header class="deck-head"><h2>등반 시스템</h2><a class="inline-link dossier-mono" href="#systems">전체 보기 →</a></header>${recordRows('systems', lore.systems)}</section>
+    </div>
+  </div>`;
+}
+
+function readerPeopleRoster() {
+  const groups = [...new Set(cast.map(p => p.group))];
+  const list = filteredCast();
+  return `<div class="reader-wrap">
+    <header class="reader-page-head dossier-panel">
+      <div class="panel-head hatch-strip">
+        <span class="dossier-mono">[ ↘ 05 NPC // 인물 명부 ]</span>
+        <span class="dossier-mono panel-count" id="rail-count">${list.length} / ${cast.length} NPCS</span>
+      </div>
+      <div class="reader-roster-toolbar">
+        <label class="rail-search">${icon('search')}<span class="sr-only">이름·설정·대사 검색</span>
+          <input type="search" id="atlas-search" data-atlas-search placeholder="이름·소속·역할·대사 검색…" autocomplete="off" value="${h(query)}">
+        </label>
+        <div class="rail-filter-chips" role="group" aria-label="소속 필터">
+          ${['', ...groups].map(g => `<button type="button" class="filter-chip" data-group="${h(g)}" aria-pressed="${g === filter}">${h(g || '전체')}</button>`).join('')}
+        </div>
+        <div class="view-switch" role="group" aria-label="명부 보기 형식">
+          <button type="button" class="view-btn dossier-mono" data-roster-view="cards" aria-pressed="${rosterView === 'cards'}">CARDS</button>
+          <button type="button" class="view-btn dossier-mono" data-roster-view="table" aria-pressed="${rosterView === 'table'}">TABLE</button>
+        </div>
+      </div>
+    </header>
+    <div id="roster-group-box">${groupDisclosure(filter, Boolean(filter))}</div>
+    ${unattributedDisclosure(castContext.unattributed)}
+    <div id="roster-output">${rosterView === 'table' ? personTable(list) : `<div class="op-grid is-reader-roster">${list.length ? list.map(p => personCard(p, {compact: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>
+  </div>`;
+}
+
+function readerPersonDetail(person) {
+  const p = person.profile;
+  const code = codeByName.get(person.name);
+  const backgroundLines = p.brief
+    ? [...new Set([p.brief, person.summary, ...(person.details || [])].filter(Boolean))]
+    : p.background;
+  const backgroundTitle = p.brief ? '배역 기록' : '배경';
+  return `<div class="reader-wrap">
+    <div class="reader-two-col is-profile">
+      <aside class="reader-sticky-card dossier-panel" aria-label="인물 요약 파일">
+        <header class="panel-head hatch-strip">
+          <span class="dossier-mono">[ ↘ ${h(code)} // ${h(person.group)} ]</span>
+          <a class="inline-link dossier-mono" href="#people">목록</a>
+        </header>
+        <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">NPSC CANON PORTRAIT</figcaption></figure>
+        <dl class="intel-kv">
+          <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
+          <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
+          <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
+          <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
+          <div><dt class="dossier-mono">LINKS</dt><dd class="dossier-mono">${person.relationships?.length || 0}명</dd></div>
+        </dl>
+        <div class="sticky-card-foot">${adjacentNav('people', cast, person, 'name', 'name')}</div>
+      </aside>
+      <article class="reader-article dossier-panel">
+        <header class="panel-head hatch-strip stage-head">
+          <h2 class="dossier-mono stage-code-title">[ ↘ DOSSIER // ${h(person.name)} ]</h2>
+          <div class="stage-head-tools">${fontPickerHTML()}</div>
+        </header>
+        <div class="reader-article-body">
+          <div class="op-dossier-head">
+            <div class="op-dossier-kicker dossier-mono">${h(code)} // ${h(person.group)}</div>
+            <h1>${h(person.name)}</h1>
+            <p class="op-dossier-role">${h(p.title || person.role)}</p>
+            <p class="standfirst-bar">${h(person.summary)}</p>
+          </div>
+          ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
+          ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
+          ${p.behavior?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">03</span><h2>행동 양식</h2></header><div class="chapter-prose">${paragraphs(p.behavior)}</div></section>` : ''}
+          ${p.speech?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">04</span><h2>말투 샘플</h2></header>${dialogueQuotes(p.speech)}</section>` : ''}
+          ${relationSection(person)}
+          ${groupDisclosure(person.group)}
+        </div>
+      </article>
+    </div>
+  </div>`;
+}
+
+function readerCityDetail(city) {
+  const tier = CITY_TIERS[city.id];
+  return `<div class="reader-wrap">
+    <div class="reader-two-col is-article">
+      <aside class="reader-sticky-toc dossier-panel" aria-label="도시 목차 및 인물">
+        <header class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ 02 CTY // SECTORS ]</span></header>
+        <div class="toc-inner">
+          <nav class="rail-doc-list" aria-label="4개 도시">${lore.cities.map(c =>
+            `<a class="rail-doc-link${c.id === city.id ? ' is-active' : ''}" href="${url('cities', c.id)}"><span class="dossier-mono">${h(CITY_TIERS[c.id].code)}</span> ${h(c.name)}</a>`
+          ).join('')}</nav>
+          <div class="rail-section-label dossier-mono">SECTIONS</div>
+          <div class="rail-anchors">${city.sections.map((s, idx) =>
+            `<a class="rail-anchor" data-scroll-target="section-${idx}" href="#section-${idx}"><span class="dossier-mono">${String(idx + 1).padStart(2, '0')}</span><span>${h(s.title)}</span></a>`
+          ).join('')}</div>
+          <div class="rail-section-label dossier-mono">ACTIVE PERSONNEL (${(CITY_ROUTES[city.id] || []).length})</div>
+          ${cityResidentsChips(city.id)}
+        </div>
+      </aside>
+      <article class="reader-article dossier-panel">
+        <header class="panel-head hatch-strip stage-head">
+          <h2 class="dossier-mono stage-code-title">[ ↘ ${h(tier.code)} // ${h(city.name)} ]</h2>
+          <div class="stage-head-tools">${fontPickerHTML()}</div>
+        </header>
+        <section class="dossier-hero is-city-reader">
+          ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
+          <div class="hero-overlay">
+            <span class="hero-kicker dossier-mono">[ ↘ ${h(tier.code)} // ${h(city.kind)} ]</span>
+            <h1>${h(city.name)}</h1>
+          </div>
+        </section>
+        ${cityRouteStrip(city.id)}
+        <div class="reader-article-body">
+          <p class="standfirst-bar">${h(city.lead)}</p>
+          ${sectionsHTML(city)}
+          ${adjacentNav('cities', lore.cities, city, 'name', 'id')}
+        </div>
+      </article>
+    </div>
+  </div>`;
+}
+
+function readerLorePage(part, id) {
+  const records = lore[part];
+  if (!id) {
+    return `<div class="reader-wrap">
+      <header class="reader-page-head dossier-panel">
+        <div class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ ${h(CATEGORY_META[part].code)} // ${h(CATEGORY_META[part].label)} ]</span><span class="dossier-mono panel-count">${records.length} DOCS</span></div>
+        <div class="reader-page-copy"><h1>${h({world: '탑의 세계', society: '탑의 사회', systems: '등반 시스템'}[part])}</h1><p>${h(DESCRIPTIONS[part])}</p></div>
+      </header>
+      <div class="chapter-tile-grid is-reader">${records.map((r, idx) => `
+        <a class="chapter-card" href="${url(part, r.id)}">
+          <div class="chapter-card-top dossier-mono"><span>${h(CATEGORY_META[part].code)} · ${String(idx + 1).padStart(2, '0')}</span><span>${r.sections.length} SEC</span></div>
+          <h3>${h(r.title)}</h3>
+          <p>${h(r.lead)}</p>
+          <span class="inline-link dossier-mono">읽기 →</span>
+        </a>`).join('')}</div>
+    </div>`;
+  }
+  const record = records.find(r => r.id === id);
+  if (!record) return `<div class="reader-wrap">${missingView()}</div>`;
+  return `<div class="reader-wrap">
+    <div class="reader-two-col is-article">
+      <aside class="reader-sticky-toc dossier-panel" aria-label="${h(CATEGORY_META[part].label)} 목차">
+        <header class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ ${h(CATEGORY_META[part].code)} // INDEX ]</span></header>
+        <div class="toc-inner">
+          <nav class="rail-doc-list">${records.map(r =>
+            `<a class="rail-doc-link${r.id === id ? ' is-active' : ''}" href="${url(part, r.id)}">${h(r.title)}</a>`
+          ).join('')}</nav>
+          <div class="rail-section-label dossier-mono">SECTIONS</div>
+          <div class="rail-anchors">${record.sections.map((s, idx) =>
+            `<a class="rail-anchor" data-scroll-target="section-${idx}" href="#section-${idx}"><span class="dossier-mono">${String(idx + 1).padStart(2, '0')}</span><span>${h(s.title)}</span></a>`
+          ).join('')}</div>
+        </div>
+      </aside>
+      <article class="reader-article dossier-panel">
+        <header class="panel-head hatch-strip stage-head">
+          <h2 class="dossier-mono stage-code-title">[ ↘ ${h(CATEGORY_META[part].code)} // ${h(record.title)} ]</h2>
+          <div class="stage-head-tools">${fontPickerHTML()}</div>
+        </header>
+        <div class="reader-article-body">
+          <div class="doc-banner">
+            <h1>${h(record.title)}</h1>
+            <p class="standfirst-bar">${h(record.lead)}</p>
+          </div>
+          ${sectionsHTML(record)}
+          ${adjacentNav(part, records, record, 'title', 'id')}
+        </div>
+      </article>
+    </div>
+  </div>`;
+}
+
+function renderReaderLayout(part, id) {
+  if (part === 'home') return readerHome();
+  if (part === 'cities') {
+    if (!id) {
+      return `<div class="reader-wrap">
+        <header class="reader-page-head dossier-panel">
+          <div class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ 02 CTY // 주요 도시 ]</span><span class="dossier-mono panel-count">04 SECTORS</span></div>
+          <div class="reader-page-copy"><h1>주요 도시</h1><p>${h(DESCRIPTIONS.cities)}</p></div>
+        </header>
+        ${cityRouteStrip()}
+        <div class="sector-grid is-reader-wide">${lore.cities.map(cityCard).join('')}</div>
+      </div>`;
+    }
+    const city = lore.cities.find(c => c.id === id);
+    return city ? readerCityDetail(city) : `<div class="reader-wrap">${missingView()}</div>`;
+  }
+  if (part === 'people') {
+    if (!id) return readerPeopleRoster();
+    const person = cast.find(p => p.name === id);
+    return person ? readerPersonDetail(person) : `<div class="reader-wrap">${missingView()}</div>`;
+  }
+  if (['world', 'society', 'systems'].includes(part)) return readerLorePage(part, id);
+  return `<div class="reader-wrap">${missingView()}</div>`;
+}
+
+function missingView() {
+  return `<div class="empty-box"><h3>항목을 찾을 수 없습니다</h3><p><a class="cta-btn primary" href="#home">도시록 첫 장으로</a></p></div>`;
+}
+
+function resolvePageTitle(part, id) {
+  if (part === 'home') return '브리핑 대시보드';
+  if (part === 'cities') return (id && lore.cities.find(c => c.id === id)?.name) || '주요 도시';
+  if (part === 'people') return (id && cast.find(p => p.name === id)?.name) || '인물 명부';
+  if (['world', 'society', 'systems'].includes(part)) {
+    return (id && lore[part].find(r => r.id === id)?.title) || CATEGORY_META[part].label;
+  }
+  return '도시록';
+}
+
+function updateRosterLive() {
+  const list = filteredCast();
+  const countEl = document.getElementById('rail-count');
+  if (countEl) countEl.textContent = atlasMode === 'console' ? `${list.length} / ${cast.length}` : `${list.length} / ${cast.length} NPCS`;
+  const railList = document.getElementById('console-roster-list');
+  if (railList) railList.innerHTML = consoleRosterRows(list, currentRoute.part === 'people' ? currentRoute.id : '');
+  const groupBox = document.getElementById('roster-group-box');
+  if (groupBox) groupBox.innerHTML = groupDisclosure(filter, Boolean(filter));
+  const output = document.getElementById('roster-output');
+  if (output) {
+    const gridCls = atlasMode === 'console' ? 'op-grid is-console-roster' : 'op-grid is-reader-roster';
+    output.innerHTML = rosterView === 'table'
+      ? personTable(list)
+      : `<div class="${gridCls}">${list.length ? list.map(p => personCard(p, {compact: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`;
+  }
+}
+
+function renderCurrentRoute(scrollReset = true) {
+  const {part, id} = currentRoute;
+  const label = resolvePageTitle(part, id);
+  const meta = CATEGORY_META[part] || CATEGORY_META.home;
+  const codeEl = document.getElementById('top-sec-code');
+  const nameEl = document.getElementById('top-sec-name');
+  if (codeEl) codeEl.textContent = meta.code;
+  if (nameEl) nameEl.textContent = label;
+
+  main.innerHTML = atlasMode === 'console'
+    ? renderConsoleLayout(part, id, label)
+    : renderReaderLayout(part, id);
+
+  document.querySelectorAll('#primary a').forEach(link => {
+    if (link.hash === '#' + part) link.setAttribute('aria-current', id ? 'location' : 'page');
+    else link.removeAttribute('aria-current');
+  });
+  document.title = part === 'home' ? '탑의 도시록 · NPSC' : `${label} · 탑의 도시록`;
+  syncDisplayControls();
+  if (scrollReset) {
+    const stageScroll = document.getElementById('stage-scroll');
+    if (stageScroll) stageScroll.scrollTop = 0;
+    else window.scrollTo(0, 0);
+  }
+}
+
+function route(focus = false) {
+  let path;
+  try { path = decodeURIComponent(location.hash.slice(1)).split('/'); } catch { path = ['missing']; }
+  let [part = 'home', id = ''] = path;
+  if (part === 'main-content') { main.focus(); return; }
+  if (!part) part = 'home';
+  if (part === 'people' && id && !cast.find(p => p.name === id)) {
+    id = '';
+    history.replaceState(history.state, '', url('people'));
+  }
+  currentRoute = {part, id};
+  renderCurrentRoute(true);
+  if (focus) main.focus({preventScroll: true});
+}
+
+document.addEventListener('click', event => {
+  const modeBtn = event.target.closest('[data-act="set-mode"]');
+  if (modeBtn) { setAtlasMode(modeBtn.dataset.mode); return; }
+
+  const focusBtn = event.target.closest('[data-act="toggle-focus"]');
+  if (focusBtn) {
+    focusReading = !focusReading;
+    const desk = main.querySelector('.console-desk');
+    if (desk) desk.classList.toggle('is-focused', focusReading);
+    focusBtn.setAttribute('aria-pressed', String(focusReading));
+    focusBtn.textContent = focusReading ? 'GRID' : 'FOCUS';
+    return;
+  }
+
+  const groupBtn = event.target.closest('button[data-group]');
+  if (groupBtn) {
+    filter = groupBtn.dataset.group;
+    main.querySelectorAll('button[data-group]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === filter)));
+    updateRosterLive();
+    return;
+  }
+
+  const jumpGroup = event.target.closest('button[data-jump-group]');
+  if (jumpGroup) {
+    filter = jumpGroup.dataset.jumpGroup;
+    query = '';
+    location.hash = '#people';
+    return;
+  }
+
+  const viewBtn = event.target.closest('button[data-roster-view]');
+  if (viewBtn) {
+    rosterView = viewBtn.dataset.rosterView === 'table' ? 'table' : 'cards';
+    try { localStorage.setItem(ROSTER_VIEW_KEY, rosterView); } catch {}
+    main.querySelectorAll('button[data-roster-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rosterView === rosterView)));
+    updateRosterLive();
+    return;
+  }
+
+  const anchor = event.target.closest('a[data-scroll-target]');
+  if (anchor) {
+    const target = document.getElementById(anchor.dataset.scrollTarget);
+    if (target) {
+      event.preventDefault();
+      target.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
+    return;
+  }
+
+  const tableRow = event.target.closest('tr[data-href]');
+  if (tableRow && !event.target.closest('a')) {
+    location.hash = tableRow.dataset.href;
+    return;
+  }
+
+  if (event.target.closest('[data-act="theme-toggle"]')) {
+    queueMicrotask(() => {
+      const isDay = root.dataset.theme === 'day';
+      showToast('THEME', isDay ? '아이스 슬레이트(SLATE) 모드' : '옵시디언 다크(NIGHT) 모드');
+    });
+  }
+});
+
+document.addEventListener('input', event => {
+  if (event.target.matches?.('[data-atlas-search]')) {
+    query = event.target.value;
+    updateRosterLive();
+  }
+});
+
+document.addEventListener('change', event => {
+  if (event.target.matches?.('[data-atlas-width]')) setLayoutWidth(event.target.value);
+  if (event.target.matches?.('[data-atlas-font]')) setFontSize(event.target.value);
+});
+
+document.querySelector('.skip')?.addEventListener('click', event => {
+  event.preventDefault();
+  main.focus();
+  main.scrollIntoView();
+});
+
+async function start() {
+  applyDisplayState();
+  renderTopControls();
+  try {
+    const read = async name => {
+      const response = await fetch('./data/' + name + '.json');
+      if (!response.ok) throw Error();
+      return response.json();
+    };
+    const [world, characters, portraits, context] = await Promise.all(
+      ['lore', 'cast', 'portraits', 'cast-context'].map(read),
+    );
+    lore = world;
+    cast = characters;
+    castContext = context;
+    portraitByName = new Map(portraits.map(p => [p.name, p]));
+    codeByName = new Map(cast.map((p, idx) => [p.name, 'NPC-' + String(idx + 1).padStart(2, '0')]));
+    citiesByPerson = new Map();
+    for (const [cityId, names] of Object.entries(CITY_ROUTES)) {
+      for (const name of names) {
+        const arr = citiesByPerson.get(name) || [];
+        arr.push(cityId);
+        citiesByPerson.set(name, arr);
+      }
+    }
+    searchByName = new Map(cast.map(p => [p.name, profileSearchText(p)]));
+    route(false);
+    window.addEventListener('hashchange', () => route(true));
+  } catch {
+    main.innerHTML = '<div class="reader-wrap"><div class="empty-box"><h3>도시록을 불러오지 못했습니다.</h3><p><a class="cta-btn primary" href="">다시 불러오기</a></p></div></div>';
+  }
+}
+
+start();

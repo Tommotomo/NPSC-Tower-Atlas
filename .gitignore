@@ -1,0 +1,4 @@
+.openai/
+dist/.openai/
+.DS_Store
+Thumbs.db

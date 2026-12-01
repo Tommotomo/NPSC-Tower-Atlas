@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko" data-skin="dossier">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1114">
+<meta name="color-scheme" content="dark light">
+<script src="./ui/theme-init.js"></script>
+<meta name="description" content="NPSC 판타지 탑 AU의 네 도시와 27명의 인물, 등반 규칙을 기록한 택티컬 아카이브 도시록.">
+<title>탑의 도시록 · NPSC</title>
+<link rel="icon" href="./assets/emblem.svg" type="image/svg+xml">
+<link rel="preload" href="./assets/fonts/Paperlogy-5Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/Montserrat-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./fonts.css">
+<link rel="stylesheet" href="./atlas.css">
+</head>
+<body>
+<div class="atlas-app" id="atlas-app">
+  <a class="skip" href="#main-content">본문으로 건너뛰기</a>
+  <header class="mast" id="topbar">
+    <div class="mast-inner">
+      <div class="top-left">
+        <a class="brand" href="#home" aria-label="탑의 도시록 첫 장">
+          <span class="dossier-emblem" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square">
+              <path d="M4 19L10 5M10 19L16 5M16 19L20 10"/>
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-row">
+              <span class="wordmark dossier-mono">NPSC</span>
+              <span class="brand-title">// 탑의 도시록</span>
+            </span>
+            <span class="brand-sub dossier-mono">TACTICAL WORLD ATLAS</span>
+          </span>
+        </a>
+        <div class="top-divider" aria-hidden="true"></div>
+        <div class="split-tag point top-loc-tag" id="top-location-tag" aria-live="polite">
+          <span class="split-tag-k dossier-mono" id="top-sec-code">00 IDX</span>
+          <span class="split-tag-v" id="top-sec-name">브리핑</span>
+        </div>
+      </div>
+
+      <nav id="primary" class="dossier-top-nav" aria-label="도시록 목차">
+        <a href="#world"><span class="dossier-mono nav-code">01</span><span>세계</span></a>
+        <a href="#cities"><span class="dossier-mono nav-code">02</span><span>도시</span></a>
+        <a href="#society"><span class="dossier-mono nav-code">03</span><span>사회</span></a>
+        <a href="#systems"><span class="dossier-mono nav-code">04</span><span>시스템</span></a>
+        <a href="#people"><span class="dossier-mono nav-code">05</span><span>인물</span></a>
+      </nav>
+
+      <div class="top-actions" id="top-controls"></div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1"><div class="loading dossier-mono" role="status">[ LOADING // 도시록 데이터를 불러오는 중… ]</div></main>
+
+  <footer class="atlas-footer" id="atlas-footer">
+    <div class="foot-inner">
+      <a class="foot-brand dossier-mono" href="#home">NPSC // 탑의 도시록</a>
+      <div class="foot-links">
+        <a class="game-link dossier-mono" href="https://tommotomo.github.io/NPSC-Tower-Game/" target="_blank" rel="noopener noreferrer">탑 등반 플레이 ↗</a>
+        <details class="scene-disclosure foot-credits" data-disclosure-skin="inline">
+          <summary class="scene-disclosure-summary dossier-mono">CREDITS · 출처</summary>
+          <ul>
+            <li>인물 초상 · <a href="https://nnzip.github.io/srb-files/" target="_blank" rel="noopener noreferrer">NPSC 인사 기록</a></li>
+            <li>도시·사회 설정 참고 · <a href="https://caveduckacsis.com/tower-male/society/cities" target="_blank" rel="noopener noreferrer">탑 세계관의 도시 자료</a></li>
+            <li>서체 라이선스 · <a href="./assets/fonts/OFL-Paperlogy.txt">Paperlogy</a> · <a href="./assets/fonts/Montserrat-OFL.txt">Montserrat</a></li>
+          </ul>
+        </details>
+      </div>
+    </div>
+  </footer>
+  <div id="toast-container" class="dossier-toast-container" aria-live="polite"></div>
+</div>
+<noscript><p class="loading">도시록의 목차와 인물 검색을 열려면 JavaScript를 켜 줘.</p></noscript>
+<script type="module" src="./atlas.js"></script>
+</body></html>
