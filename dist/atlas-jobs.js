@@ -35,7 +35,7 @@ function skillText(skill) {
 function jobSearchResults(jobs, query) {
   const term = searchText(query);
   return jobs.flatMap(job => {
-    const general = [job.name, job.intro, job.weapon, job.sidearm, skillText(job.skill)].join(' ');
+    const general = [job.name, job.intro, job.weapon, job.sidearm, job.training?.stat,job.training?.mentor,job.training?.place,skillText(job.skill)].join(' ');
     const branches = searchText(general).includes(term) ? job.branches : job.branches.filter(branch => {
       const specific = [branch.name, branch.action, branch.weapon, branch.sidearm, ...branch.titles,
         ...[branch.skill, ...branch.awakenings].map(skillText)].join(' ');
@@ -82,10 +82,11 @@ function skillHTML(level, title, skill) {
   const variants = [['형질 운용', skill.trait, skill.traitMatch], ['이능 응용', skill.ability, skill.abilityMatch]];
   return `<li class="job-skill">
       <div class="job-skill-head"><span class="job-level dossier-mono">Lv.${level}</span><div><span class="job-rank">${h(title)}</span><h3>${h(skill.name)}</h3></div></div>
-      <p>${h(skill.text)}</p><span class="job-skill-effect">${h(effects[skill.effect])} · 기본 위력 ${h(skill.power)}</span>
+      <p>${h(skill.text)}</p><span class="job-skill-effect">${h(effects[skill.effect])} · 기본 위력 ${h(skill.power)} · 기본 ${h(skill.mpCost || 0)} MP · 이능 응용 ${h((skill.mpCost || 0)+skill.power+1)} MP</span>
       <details class="job-variants"><summary>형질·이능에 따른 운용</summary>
         <dl>${variants.map(([name, text, terms]) => `<div><dt>${h(name)}</dt><dd>${h(text)}
-          ${terms?.length ? `<small class="job-match">적용 기록 · ${h(terms.join(' / '))}</small>` : ''}</dd></div>`).join('')}</dl>
+          ${terms?.length ? `<small class="job-match">적용 기록 · ${h(terms.join(' / '))}</small>` : ''}
+          ${name==='형질 운용' && skill.minimumStrength ? `<small>강도 수치 기입 시 ${h(skill.minimumStrength)} 이상</small>` : ''}</dd></div>`).join('')}</dl>
       </details>
     </li>`;
 }
@@ -104,6 +105,9 @@ function detailHTML(job, branch) {
         <div class="panel-head hatch-strip"><span class="dossier-mono">Lv.${branch ? '30 // 전문직' : '15 // 기본직'}</span></div>
         <div class="job-document-body"><header class="doc-banner"><h1>${h(current.name)}</h1><p class="standfirst-bar">${h(branch ? branch.action : job.intro)}</p></header>
           ${weaponList(current)}
+          ${job.training ? `<p>주 능력치 ${h(job.training.stat)} · 15 이상이면 유료 기술의 MP 비용 1 감소${job.training.mentor ? ' · 수련 참고 인물 '+h(job.training.mentor)+(job.training.place ? ' ('+h(job.training.place)+')' : '') : ''}</p>` : ''}
+          ${job.training?.specialty ? `<p>${h(job.training.specialty)}</p>` : ''}
+          <p>주무기 관찰·해결 기술로 주 단서나 조우를 마치면 경험치 5를 추가로 얻는다. 보조무기는 유료 기술의 MP 비용과 각성기 대기를 1씩 줄인다. 최소 비용은 1 MP다. 호흡 정비는 한 턴에 최대 4 MP를 회복한다.</p>
           <h2>${branch ? '전문 기술과 각성기' : '기본 기술'}</h2><ol class="job-skills">${entries.join('')}</ol>
           ${branch ? '<p class="job-condition">Lv.100 최종 각성에는 100층 귀환자의 인장이 필요하다. Lv.150에는 101층 이상을 탐사하고 익힌 기술 하나를 골라 개척기를 창안한다. Lv.200에 정상 조우를 마치면 그 기술을 전승한다. 두 단계 모두 전문직 무기를 이어 쓴다.</p>' : ''}
         </div>
