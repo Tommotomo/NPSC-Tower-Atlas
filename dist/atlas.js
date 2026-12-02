@@ -1,6 +1,7 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {themeButton} from './ui/theme.js';
-import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js';
+import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=5a387eb3b3a1';
+import {jobGlyph, pixelIconHTML, resolveJobWeaponIcon} from './atlas-job-icons.js';
 
 const MODE_KEY = 'npsc.atlas.layout-mode:v2';
 const WIDTH_KEY = 'npsc.atlas.layout-width:v1';
@@ -248,7 +249,7 @@ function profileSearchText(person) {
   const group = castContext.groups[person.group];
   const record = personJob(person);
   return normalizeSearch([
-    codeByName.get(person.name), person.name, person.group, person.role, person.summary, ...(person.details || []),
+    codeByName.get(person.name), person.name, person.gender, person.group, person.role, person.summary, ...(person.details || []),
     person.progression && 'Lv.' + person.progression.level, person.progression?.note,
     record?.job.name, record?.branch?.name, person.progression && !person.progression.jobId && '미전직',
     person.originalWorld, p.voice, p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
@@ -314,12 +315,13 @@ function personCard(person, {compact = false} = {}) {
 function personTable(list) {
   if (!list.length) return '<p class="empty-box">일치하는 인물이 없습니다. 다른 이름이나 키워드로 검색해 보세요.</p>';
   return `<div class="dossier-table-wrap"><table class="dossier-table">
-    <thead><tr><th class="dossier-mono">CODE</th><th>인물</th><th>소속</th><th>직무</th><th>레벨·전직</th><th>개요</th><th class="dossier-mono">REL</th></tr></thead>
+    <thead><tr><th class="dossier-mono">CODE</th><th>인물</th><th>성별</th><th>소속</th><th>직무</th><th>레벨·전직</th><th>개요</th><th class="dossier-mono">REL</th></tr></thead>
     <tbody>${list.map(person => {
       const code = codeByName.get(person.name);
       return `<tr data-href="${url('people', person.name)}">
         <td class="dossier-mono cell-code">${h(code)}</td>
         <td class="cell-person"><a href="${url('people', person.name)}"><span class="mini-avatar">${personImage(person, 'decoding="async"')}</span><strong>${h(person.name)}</strong></a></td>
+        <td>${h(person.gender)}</td>
         <td class="cell-group"><span class="inline-tag">${h(person.group)}</span></td>
         <td class="cell-role">${h(person.role)}</td>
         <td>${progressionLine(person, true)}</td>
@@ -428,10 +430,11 @@ function consoleLeftRail(part, id) {
   if (part === 'jobs') {
     const jobId = id.split('/')[0];
     return `<aside class="console-rail dossier-panel" aria-label="직업 목차">
-      <header class="panel-head hatch-strip"><span class="dossier-mono">06 JOB // 기본직</span></header>
-      <div class="rail-scroll"><a class="rail-home-link" href="#jobs">전체 전직 트리</a>
+      <header class="panel-head hatch-strip"><span class="dossier-mono">06 JOB // 기본직</span><span class="dossier-mono panel-count">${(jobs || []).length}</span></header>
+      <div class="rail-scroll"><a class="rail-home-link${!jobId ? ' is-active' : ''}" href="#jobs">${jobGlyph('branch', 13)}<strong>전체 전직 트리</strong></a>
         <nav class="rail-doc-list">${(jobs || []).map(job =>
-          `<a class="rail-doc-link${job.id === jobId ? ' is-active' : ''}" href="${url('jobs', job.id)}">${h(job.name)}</a>`).join('')}</nav>
+          `<a class="rail-doc-link rail-job-link${job.id === jobId ? ' is-active' : ''}" href="${url('jobs', job.id)}">${pixelIconHTML(resolveJobWeaponIcon(job.weapon), 16)}<span class="rail-job-name">${h(job.name)}</span><small class="dossier-mono rail-job-count">${job.branches.length}</small></a>`
+        ).join('')}</nav>
       </div></aside>`;
   }
   if (part === 'people') {
@@ -565,6 +568,7 @@ function consoleRightIntel(part, id) {
           <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">NPSC CANON PORTRAIT · ${h(code)}</figcaption></figure>
           <dl class="intel-kv">
             <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
+            <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
             <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
             <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
             <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
@@ -877,6 +881,7 @@ function readerPersonDetail(person) {
           <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">NPSC CANON PORTRAIT</figcaption></figure>
           <dl class="intel-kv">
             <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
+            <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
             <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
             <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
             <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
@@ -1297,7 +1302,7 @@ function route(focus = false) {
 }
 
 function jobsView(id) {
-  if (jobs) return jobPageHTML(jobs, id, jobQuery);
+  if (jobs) return jobPageHTML(jobs, id, jobQuery, {portraits: portraitByName});
   return jobError
     ? '<div class="empty-box"><p>직업 기록을 불러오지 못했습니다.</p><button type="button" class="filter-chip" data-retry-jobs>다시 불러오기</button></div>'
     : '<p class="loading" role="status">직업 기록을 불러오는 중…</p>';
@@ -1393,7 +1398,7 @@ document.addEventListener('click', event => {
 document.addEventListener('input', event => {
   if (event.target.matches?.('[data-job-search]') && jobs) {
     jobQuery = event.target.value;
-    document.getElementById('job-results').innerHTML = jobResultsHTML(jobs, jobQuery);
+    document.getElementById('job-results').innerHTML = jobResultsHTML(jobs, jobQuery, {portraits: portraitByName});
     refreshAllScrollbars();
   }
   if (event.target.matches?.('[data-atlas-search]')) {
