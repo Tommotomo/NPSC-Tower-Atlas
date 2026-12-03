@@ -1038,6 +1038,11 @@ html[data-atlas-mode="reader"] #main-content {
 .op-card:hover { border-color: var(--point-border); transform: translateY(-1px); }
 .op-card-art { position: relative; margin: 0; aspect-ratio: 4 / 3.2; overflow: hidden; background: var(--bg-input); }
 .op-card-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+/* 인물 명부 누끼 초상: 투명 배경 뒤에 테마 색의 은은한 무대 */
+.op-card-art:has(> img.is-cutout),
+.intel-portrait:has(> img.is-cutout) {
+  background: radial-gradient(120% 85% at 50% 28%, var(--bg-panel) 0%, var(--bg-header) 55%, var(--bg-input) 100%);
+}
 .op-card-code {
   position: absolute; left: 5px; top: 5px;
   padding: 1px 5px;

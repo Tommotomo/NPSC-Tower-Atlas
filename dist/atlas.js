@@ -188,11 +188,15 @@ function cityPicture(city, attrs = '') {
   return `<img src="./assets/${encodeURIComponent(city.id)}.webp" alt="${h(city.name + '의 풍경')}" ${attrs}>`;
 }
 
-function personImage(person, attrs = '') {
+// 인물 명부(목록 카드·인물 상세)에서는 배경을 지운 누끼 초상을 쓴다. 원본은 assets/portraits에 그대로 둔다.
+function personImage(person, attrs = '', {cutout = false} = {}) {
   const unofficial = person.canon === false;
   const asset = portraitByName.get(person.name)?.asset || (unofficial ? 'npc-extra-silhouette.webp' : '');
   if (!asset) return '<span class="portrait-fallback dossier-mono">' + h(person.name.slice(0, 2)) + '</span>';
-  return `<img src="./assets/portraits/${encodeURIComponent(asset.replace(/^portraits\//, ''))}" alt="${h(person.name + (unofficial ? '의 비공식 NPC 초상' : '의 NPSC 원전 초상'))}" ${attrs}>`;
+  const file = asset.replace(/^portraits\//, '');
+  const useCutout = cutout && !unofficial;
+  const src = useCutout ? `./assets/portraits-cutout/${encodeURIComponent(file.replace(/\.webp$/, '.png'))}` : `./assets/portraits/${encodeURIComponent(file)}`;
+  return `<img src="${src}"${useCutout ? ' class="is-cutout"' : ''} alt="${h(person.name + (unofficial ? '의 비공식 NPC 초상' : '의 NPSC 원전 초상'))}" ${attrs}>`;
 }
 
 function portraitCaption(person) {
@@ -305,12 +309,12 @@ function cityCard(city) {
   </a>`;
 }
 
-function personCard(person, {compact = false} = {}) {
+function personCard(person, {compact = false, cutout = false} = {}) {
   const code = codeByName.get(person.name);
   const relCount = person.relationships?.length || 0;
   return `<a class="op-card${compact ? ' is-compact' : ''}" href="${url('people', person.name)}">
     <figure class="op-card-art">
-      ${personImage(person, 'decoding="async"')}
+      ${personImage(person, 'decoding="async"', {cutout})}
       <span class="op-card-code dossier-mono">${h(code)}</span>
     </figure>
     <div class="op-card-body">
@@ -622,7 +626,7 @@ function consoleRightIntel(part, id) {
           <span class="dossier-mono panel-sub-pill">${h(person.group)}</span>
         </header>
         <div class="intel-scroll">
-          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">${h(portraitCaption(person))} · ${h(code)}</figcaption></figure>
+          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"', {cutout: true})}<figcaption class="dossier-mono">${h(portraitCaption(person))} · ${h(code)}</figcaption></figure>
           <dl class="intel-kv">
             <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
@@ -807,7 +811,7 @@ function consoleStageBody(part, id) {
         </div>
         <div id="roster-group-box">${groupDisclosure(filter, Boolean(filter))}</div>
         ${unattributedDisclosure(castContext.unattributed)}
-        <div id="roster-output">${rosterView === 'table' ? personTable(list) : `<div class="op-grid is-console-roster">${list.length ? list.map(p => personCard(p, {compact: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>`;
+        <div id="roster-output">${rosterView === 'table' ? personTable(list) : `<div class="op-grid is-console-roster">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>`;
     }
     const person = cast.find(p => p.name === id);
     if (!person) return missingView();
@@ -919,7 +923,7 @@ function readerPeopleRoster() {
     </header>
     <div id="roster-group-box">${groupDisclosure(filter, Boolean(filter))}</div>
     ${unattributedDisclosure(castContext.unattributed)}
-    <div id="roster-output">${rosterView === 'table' ? personTable(list) : `<div class="op-grid is-reader-roster">${list.length ? list.map(p => personCard(p, {compact: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>
+    <div id="roster-output">${rosterView === 'table' ? personTable(list) : `<div class="op-grid is-reader-roster">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>
   </div>`;
 }
 
@@ -936,7 +940,7 @@ function readerPersonDetail(person) {
           <a class="inline-link dossier-mono" href="#people">목록</a>
         </header>
         <div class="sticky-card-scroll">
-          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">${h(portraitCaption(person))}</figcaption></figure>
+          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"', {cutout: true})}<figcaption class="dossier-mono">${h(portraitCaption(person))}</figcaption></figure>
           <dl class="intel-kv">
             <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
@@ -1311,7 +1315,7 @@ function updateRosterLive() {
     const gridCls = atlasMode === 'console' ? 'op-grid is-console-roster' : 'op-grid is-reader-roster';
     output.innerHTML = rosterView === 'table'
       ? personTable(list)
-      : `<div class="${gridCls}">${list.length ? list.map(p => personCard(p, {compact: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`;
+      : `<div class="${gridCls}">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`;
   }
   refreshAllScrollbars();
 }
