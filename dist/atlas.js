@@ -33,15 +33,16 @@ const CITY_TIERS = {
   redforge: {code: '01F', zone: '하층', exits: ['bellgate', 'sailport']},
   sailport: {code: '02F', zone: '중층', exits: ['redforge', 'floodgarden', 'cloudanchor']},
   floodgarden: {code: '03F', zone: '상층', exits: ['sailport']},
-  fourways: {code: '00W', zone: '탑 바깥 · 갈림목', exits: ['orchardfold', 'sunveil', 'charwood', 'sumbi']},
+  fourways: {code: '00W', zone: '탑 바깥 · 갈림목', exits: ['orchardfold', 'sunveil', 'charwood', 'sumbi', 'feverbloom']},
   sunveil: {code: '00S', zone: '볕모래 사막', exits: ['fourways', 'cloudanchor', 'glimmercove']},
   charwood: {code: '00N', zone: '산군숲', exits: ['fourways', 'scalemere', 'snowcrest']},
   sumbi: {code: '00W', zone: '숨비 바다', exits: ['fourways', 'scalemere', 'glimmercove']},
   cloudanchor: {code: '00U', zone: '뜬섬 군도', exits: ['sailport', 'sunveil']},
   scalemere: {code: '00E', zone: '청린국', exits: ['charwood', 'sumbi', 'glowmarsh']},
   glimmercove: {code: '00B', zone: '잔잔만', exits: ['sumbi', 'sunveil']},
-  snowcrest: {code: '00N', zone: '흰등성이 설산', exits: ['charwood']},
-  glowmarsh: {code: '00M', zone: '물안개 저지대', exits: ['scalemere']},
+  snowcrest: {code: '00N', zone: '흰등성이 설산', exits: ['charwood', 'feverbloom']},
+  glowmarsh: {code: '00M', zone: '물안개 저지대', exits: ['scalemere', 'feverbloom']},
+  feverbloom: {code: '00R', zone: '닫힌 동쪽 대로', exits: ['fourways', 'snowcrest', 'glowmarsh']},
 };
 
 // 인물의 출몰지와 고향은 cast.json에 둔다. 게임 encounter-casting도 같은 기록을 쓴다.
