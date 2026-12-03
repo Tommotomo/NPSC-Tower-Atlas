@@ -46,7 +46,7 @@ const DESCRIPTIONS = {
   cities: '탑 바깥의 성시부터 상층의 수몰 정원까지, 길을 따라 각 도시의 일상과 생업을 읽는다.',
   society: '길을 보수하고 곡물을 나누고 빈집의 문을 여는 사람들의 약속.',
   systems: '등반자의 판정부터 현장 준비와 동행에 이르기까지, 탑에서 통하는 규칙.',
-  people: '탑에서 만나는 27명의 동료와 주민들의 내력, 말투, 그리고 등반 전의 인연.',
+  people: '탑에서 만나는 동료와 주민, 비공식 랜덤 NPC의 내력과 말투를 함께 읽는다.',
 };
 
 const main = document.getElementById('main-content');
@@ -186,6 +186,10 @@ function personImage(person, attrs = '') {
   return `<img src="./assets/portraits/${encodeURIComponent(asset.replace(/^portraits\//, ''))}" alt="${h(person.name + '의 NPSC 원전 초상')}" ${attrs}>`;
 }
 
+function portraitCaption(person) {
+  return person.canon === false ? '비공식 랜덤 NPC · 초상 미등록' : 'NPSC CANON PORTRAIT';
+}
+
 function paragraphs(lines) {
   return (lines || []).map(line => `<p>${h(line)}</p>`).join('');
 }
@@ -252,7 +256,7 @@ function profileSearchText(person) {
     codeByName.get(person.name), person.name, person.gender, person.group, person.role, person.summary, ...(person.details || []),
     person.progression && 'Lv.' + person.progression.level, person.progression?.note,
     record?.job.name, record?.branch?.name, person.progression && !person.progression.jobId && '미전직',
-    person.originalWorld, p.voice, p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
+    person.originalWorld, person.origin, ...Object.values(person.encounter || {}).flat(2), p.voice, p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
     ...(person.relationships || []).flatMap(r => [r.name, r.note, ...(r.paragraphs || [])]),
     ...(group ? [group.title, ...(group.paragraphs || [])] : []),
     ...(citiesByPerson.get(person.name) || []).map(id => lore.cities.find(c => c.id === id)?.name),
@@ -373,6 +377,19 @@ function profileBackground(person) {
   return [...new Set([profile.brief,person.summary,...(person.details || [])].filter(Boolean))];
 }
 
+function encounterSection(person) {
+  const encounter = person.encounter;
+  if (!encounter) return '';
+  const fields = [
+    ['종족·출신', person.origin], ['출현 층', encounter.floors], ['출현 조건', encounter.condition],
+    ['만남의 징후', encounter.sign], ['제공 서비스', encounter.service],
+    ['대가', encounter.cost], ['재회', encounter.reunion],
+  ].filter(([, value]) => value);
+  return `<section class="dossier-chapter"><header class="chapter-head"><h2>탑에서의 만남</h2></header>
+    <dl class="intel-kv">${fields.map(([label, value]) => `<div><dt>${h(label)}</dt><dd>${h(value)}</dd></div>`).join('')}</dl>
+  </section>`;
+}
+
 function relationSection(person) {
   if (!person.relationships?.length) return '';
   return `<section class="dossier-chapter" id="sec-relations">
@@ -413,6 +430,8 @@ function cityResidentsChips(cityId) {
 
 function personCityChips(personName) {
   const ids = citiesByPerson.get(personName) || [];
+  const encounter = cast.find(person => person.name === personName)?.encounter;
+  if (encounter?.floors) return `<span>${h(encounter.floors)}</span>`;
   if (!ids.length) return '<span class="muted-val">기록된 고정 구역 없음</span>';
   return `<div class="city-chip-row">${ids.map(id => {
     const city = lore.cities.find(c => c.id === id);
@@ -442,7 +461,7 @@ function consoleLeftRail(part, id) {
     const list = filteredCast();
     return `<aside class="console-rail dossier-panel" aria-label="인물 인덱스">
       <header class="panel-head hatch-strip">
-        <span class="dossier-mono">[ ↘ ROSTER // 27 NPCS ]</span>
+        <span class="dossier-mono">[ ↘ ROSTER // ${cast.length} NPCS ]</span>
         <span class="dossier-mono panel-count" id="rail-count">${list.length} / ${cast.length}</span>
       </header>
       <div class="rail-tools">
@@ -565,7 +584,7 @@ function consoleRightIntel(part, id) {
           <span class="dossier-mono panel-sub-pill">${h(person.group)}</span>
         </header>
         <div class="intel-scroll">
-          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">NPSC CANON PORTRAIT · ${h(code)}</figcaption></figure>
+          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">${h(portraitCaption(person))} · ${h(code)}</figcaption></figure>
           <dl class="intel-kv">
             <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
@@ -668,10 +687,10 @@ function consoleStageBody(part, id) {
         <div class="hero-overlay">
           <span class="hero-kicker dossier-mono">[ ↘ 00F // ${h(city.kind)} ]</span>
           <h1>탑 아래, <em>${h(city.name)}</em></h1>
-          <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. 네 도시와 27명의 기록이 이곳에서 이어진다.</p>
+          <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. 네 도시와 ${cast.length}명의 기록이 이곳에서 이어진다.</p>
           <div class="hero-actions">
             <a class="cta-btn primary" href="${url('cities', city.id)}">종문성 기록 열기 →</a>
-            <a class="cta-btn secondary" href="#people">인물 27명 명부</a>
+            <a class="cta-btn secondary" href="#people">인물 ${cast.length}명 명부</a>
           </div>
         </div>
       </section>
@@ -766,6 +785,7 @@ function consoleStageBody(part, id) {
       </div>
       <div class="article-body">
         ${personProgression(person)}
+        ${encounterSection(person)}
         ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
         ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
         ${p.behavior?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">03</span><h2>행동 양식</h2></header><div class="chapter-prose">${paragraphs(p.behavior)}</div></section>` : ''}
@@ -810,10 +830,10 @@ function readerHome() {
       <div class="hero-overlay">
         <span class="hero-kicker dossier-mono">[ ↘ 00F // ${h(city.kind)} ]</span>
         <h1>탑 아래, <em>${h(city.name)}</em></h1>
-        <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. 네 도시와 27명의 인물 기록을 한곳에 모았다.</p>
+        <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. 네 도시와 ${cast.length}명의 인물 기록을 한곳에 모았다.</p>
         <div class="hero-actions">
           <a class="cta-btn primary" href="${url('cities', city.id)}">종문성 둘러보기 →</a>
-          <a class="cta-btn secondary" href="#people">인물 명부 (27명)</a>
+          <a class="cta-btn secondary" href="#people">인물 명부 (${cast.length}명)</a>
         </div>
       </div>
     </section>
@@ -878,7 +898,7 @@ function readerPersonDetail(person) {
           <a class="inline-link dossier-mono" href="#people">목록</a>
         </header>
         <div class="sticky-card-scroll">
-          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">NPSC CANON PORTRAIT</figcaption></figure>
+          <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"')}<figcaption class="dossier-mono">${h(portraitCaption(person))}</figcaption></figure>
           <dl class="intel-kv">
             <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
@@ -903,6 +923,7 @@ function readerPersonDetail(person) {
             ${backgroundLines.includes(person.summary) ? '' : `<p class="standfirst-bar">${h(person.summary)}</p>`}
           </div>
           ${personProgression(person)}
+          ${encounterSection(person)}
           ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
           ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
           ${p.behavior?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">03</span><h2>행동 양식</h2></header><div class="chapter-prose">${paragraphs(p.behavior)}</div></section>` : ''}
@@ -1427,7 +1448,7 @@ async function start() {
   initViewportScrollbar();
   try {
     const read = async name => {
-      const response = await fetch('./data/' + name + '.json' + (name === 'cast' ? new URL(import.meta.url).search : ''));
+      const response = await fetch('./data/' + name + '.json' + new URL(import.meta.url).search);
       if (!response.ok) throw Error();
       return response.json();
     };
