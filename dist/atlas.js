@@ -41,19 +41,13 @@ const CITY_TIERS = {
   scalemere: {code: '00E', zone: '청린국', exits: ['charwood', 'sumbi']},
 };
 
-// Canonical area visitors matching NPSC · 탑 등반 encounter routes.
-const CITY_VISITORS = {
-  bellgate: ['원새벽', '단우주', '위새봄', '편도아', '남라온', '하늘', '사공묵'],
-  redforge: ['백해든', '남라온', '강서하', '탁나비', '카인', '원새벽', '단우주', '채이레', '위재이'],
-  sailport: ['차무연', '사현서', '사현우', '도의현', '천태율', '원새벽', '채이레', '위재이', '연혜성', '주연호', '하늘'],
-  floodgarden: ['미리암', '모세', '단우주', '편도아', '남궁헌', '사현우', '도의현', '위새봄', '원새벽'],
-  orchardfold: ['위새봄', '남궁헌', '사공묵', '모세', '하늘', '단우주'],
-  fourways: ['원새벽', '단우주', '채이레', '위재이', '강서하', '연혜성', '하늘'],
-  sunveil: ['천태율', '채이레', '남궁헌', '사현서', '사현우', '차무연', '하늘'],
-  charwood: ['미리암', '편도아', '강서하', '남라온', '카인', '위새봄'],
-  sumbi: ['도의현', '채이레', '천태율', '단우주', '주연호', '하늘'],
-  cloudanchor: ['차무연', '원새벽', '도의현', '남라온', '위재이', '탁나비'],
-  scalemere: ['연혜성', '남궁헌', '위새봄', '주연호', '편도아', '하늘'],
+// 인물의 출몰지와 고향은 cast.json에 둔다. 게임 encounter-casting도 같은 기록을 쓴다.
+// 도시가 아닌 출몰지는 장소 칩 대신 이름표로 보인다.
+const HAUNT_LABELS = {
+  practice: '연습층',
+  tower: '탑 원정로 · 0~100층',
+  'tower-upper': '미답 원정로 · 101~200층',
+  tower38: '38층 요양소',
 };
 
 const DESCRIPTIONS = {
@@ -285,6 +279,8 @@ function profileSearchText(person) {
     ...(person.relationships || []).flatMap(r => [r.name, r.note, ...(r.paragraphs || [])]),
     ...(group ? [group.title, ...(group.paragraphs || [])] : []),
     ...(citiesByPerson.get(person.name) || []).map(id => lore.cities.find(c => c.id === id)?.name),
+    lore.cities.find(c => c.id === person.hometown?.place)?.name, person.hometown?.note,
+    ...(person.haunts || []).map(id => HAUNT_LABELS[id]),
   ].filter(Boolean).join(' '));
 }
 
@@ -485,13 +481,31 @@ function personCityChips(personName) {
   const ids = citiesByPerson.get(personName) || [];
   const encounter = cast.find(person => person.name === personName)?.encounter;
   if (encounter?.floors) return `<span>${h(encounter.floors)}</span>`;
-  if (!ids.length) return '<span class="muted-val">기록된 고정 구역 없음</span>';
+  const other = (cast.find(person => person.name === personName)?.haunts || []).filter(id => HAUNT_LABELS[id]);
+  if (!ids.length && !other.length) return '<span class="muted-val">기록된 고정 구역 없음</span>';
   return `<div class="city-chip-row">${ids.map(id => {
     const city = lore.cities.find(c => c.id === id);
     const tier = CITY_TIERS[id];
     if (!city) return '';
     return `<a class="sector-chip dossier-mono" href="${url('cities', id)}">${h(tier.code)} ${h(city.name)}</a>`;
-  }).join('')}</div>`;
+  }).join('')}${other.map(id => `<span class="sector-chip dossier-mono">${h(HAUNT_LABELS[id])}</span>`).join('')}</div>`;
+}
+
+function personHometown(person) {
+  const home = person.hometown;
+  const city = home && lore.cities.find(c => c.id === home.place);
+  if (!city) return '<span class="muted-val">기록 없음</span>';
+  return `<div class="city-chip-row"><a class="sector-chip dossier-mono" href="${url('cities', city.id)}">${h(CITY_TIERS[city.id].code)} ${h(city.name)}</a></div>
+    ${home.note ? `<p class="hometown-note">${h(home.note)}</p>` : ''}`;
+}
+
+function cityNativesChips(cityId) {
+  const natives = cast.filter(person => person.hometown?.place === cityId);
+  if (!natives.length) return '';
+  return `<div class="resident-chips">${natives.map(person => `<a class="resident-chip" href="${url('people', person.name)}">
+      <span class="mini-avatar">${personImage(person, 'decoding="async"')}</span>
+      <span class="resident-copy"><strong>${h(person.name)}</strong><small>${h(person.role)}</small></span>
+    </a>`).join('')}</div>`;
 }
 
 /* ============================================================================
@@ -644,6 +658,7 @@ function consoleRightIntel(part, id) {
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
             <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
             <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
+            <div><dt class="dossier-mono">HOMETOWN</dt><dd>${personHometown(person)}</dd></div>
             <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
           </dl>
           ${p.speech?.length ? `<div class="intel-block"><div class="intel-block-label dossier-mono">VOICE SAMPLES (${p.speech.length})</div>${p.voice ? paragraphs([p.voice]) : ''}${dialogueQuotes(p.speech)}</div>` : ''}
@@ -681,6 +696,10 @@ function consoleRightIntel(part, id) {
             <div class="intel-block-label dossier-mono">ACTIVE PERSONNEL (${(cityRoutes[city.id] || []).length})</div>
             ${cityResidentsChips(city.id)}
           </div>
+          ${cityNativesChips(city.id) ? `<div class="intel-block">
+            <div class="intel-block-label dossier-mono">NATIVES (${cast.filter(p => p.hometown?.place === city.id).length})</div>
+            ${cityNativesChips(city.id)}
+          </div>` : ''}
           ${adjacentNav('cities', lore.cities, city, 'name', 'id')}
         </div>
       </aside>`;
@@ -958,6 +977,7 @@ function readerPersonDetail(person) {
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
             <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
             <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
+            <div><dt class="dossier-mono">HOMETOWN</dt><dd>${personHometown(person)}</dd></div>
             <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
             <div><dt class="dossier-mono">LINKS</dt><dd class="dossier-mono">${person.relationships?.length || 0}명</dd></div>
           </dl>
@@ -1007,6 +1027,8 @@ function readerCityDetail(city) {
           ).join('')}</div>
           <div class="rail-section-label dossier-mono">ACTIVE PERSONNEL (${(cityRoutes[city.id] || []).length})</div>
           ${cityResidentsChips(city.id)}
+          ${cityNativesChips(city.id) ? `<div class="rail-section-label dossier-mono">NATIVES (${cast.filter(p => p.hometown?.place === city.id).length})</div>
+          ${cityNativesChips(city.id)}` : ''}
         </div>
       </aside>
       <article class="reader-article dossier-panel">
@@ -1517,7 +1539,8 @@ async function start() {
     citiesByPerson = new Map();
     cityRoutes = {};
     const partners = new Map(cast.filter(p=>p.travelPartner).map(p=>[p.name,p.travelPartner]));
-    for (const [cityId, visitors] of Object.entries(CITY_VISITORS)) {
+    for (const cityId of Object.keys(CITY_TIERS)) {
+      const visitors = cast.filter(p => (p.haunts || []).includes(cityId)).map(p => p.name);
       const names = [...new Set(visitors.flatMap(name=>partners.has(name) ? [name,partners.get(name)] : [name]))];
       cityRoutes[cityId] = names;
       for (const name of names) {
