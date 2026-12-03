@@ -1,7 +1,7 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {themeButton} from './ui/theme.js';
-import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=5a387eb3b3a1';
-import {jobGlyph, pixelIconHTML, resolveJobWeaponIcon} from './atlas-job-icons.js';
+import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=f5696a7bd11e';
+import {jobEmblemHTML, jobGlyph} from './atlas-job-icons.js?v=92ae2f317346';
 
 const MODE_KEY = 'npsc.atlas.layout-mode:v2';
 const WIDTH_KEY = 'npsc.atlas.layout-width:v1';
@@ -433,7 +433,7 @@ function consoleLeftRail(part, id) {
       <header class="panel-head hatch-strip"><span class="dossier-mono">06 JOB // 기본직</span><span class="dossier-mono panel-count">${(jobs || []).length}</span></header>
       <div class="rail-scroll"><a class="rail-home-link${!jobId ? ' is-active' : ''}" href="#jobs">${jobGlyph('branch', 13)}<strong>전체 전직 트리</strong></a>
         <nav class="rail-doc-list">${(jobs || []).map(job =>
-          `<a class="rail-doc-link rail-job-link${job.id === jobId ? ' is-active' : ''}" href="${url('jobs', job.id)}">${pixelIconHTML(resolveJobWeaponIcon(job.weapon), 16)}<span class="rail-job-name">${h(job.name)}</span><small class="dossier-mono rail-job-count">${job.branches.length}</small></a>`
+          `<a class="rail-doc-link rail-job-link${job.id === jobId ? ' is-active' : ''}" href="${url('jobs', job.id)}">${jobEmblemHTML(job.id, 18)}<span class="rail-job-name">${h(job.name)}</span><small class="dossier-mono rail-job-count">${job.branches.length}</small></a>`
         ).join('')}</nav>
       </div></aside>`;
   }

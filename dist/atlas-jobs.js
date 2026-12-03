@@ -1,5 +1,5 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
-import {jobGlyph, pixelIconHTML, resolveJobSkillIcon, resolveJobWeaponIcon} from './atlas-job-icons.js';
+import {jobEmblemHTML, jobGlyph, pixelIconHTML, resolveJobWeaponIcon} from './atlas-job-icons.js?v=92ae2f317346';
 
 const awakeningLevels = [50, 75, 100];
 const effects = {
@@ -15,7 +15,7 @@ const searchText = value => String(value).normalize('NFKC').toLocaleLowerCase('k
 
 const progression = [
   ['1–14', '견습', '단검과 곤봉으로 내게 맞는 전투 방식을 익힌다.', () => pixelIconHTML(resolveJobWeaponIcon('단검'), 16)],
-  ['15', '기본직', '첫 직업을 골라 직업 기술과 무기를 익힌다.', () => pixelIconHTML(resolveJobWeaponIcon('한손검'), 16)],
+  ['15', '기본직', '첫 직업을 골라 직업 기술과 무기를 익힌다.', () => jobGlyph('stat', 14)],
   ['30', '전문직', '기본직에서 이어지는 두세 갈래 중 하나를 고른다.', () => jobGlyph('branch', 14)],
   ['50 · 75', '1차 · 2차 각성', '전문직을 이어 가며 새 칭호와 각성기를 얻는다.', () => jobGlyph('ability', 14)],
   ['100', '최종 각성', '100층 귀환자의 인장을 갖추면 마지막 각성기를 익힌다.', () => jobGlyph('crown', 14)],
@@ -48,27 +48,51 @@ function cardWeaponsHTML(record) {
   const mainIcon = resolveJobWeaponIcon(record.weapon);
   const sideIcon = resolveJobWeaponIcon(record.sidearm);
   return `<dl class="job-arms job-arms-pills">
-    <div class="job-pill" title="주무기 · ${h(record.weapon)}"><dt>주</dt><dd>${pixelIconHTML(mainIcon, 16)}<strong>${h(record.weapon)}</strong></dd></div>
-    <div class="job-pill" title="교체용 보조무기 · ${h(record.sidearm)}"><dt>보조</dt><dd>${pixelIconHTML(sideIcon, 16)}<span>${h(record.sidearm)}</span></dd></div>
+    <div class="job-pill is-main-arm" title="주무기 · ${h(record.weapon)}"><dt>주</dt><dd>${pixelIconHTML(mainIcon, 16)}<strong>${h(record.weapon)}</strong></dd></div>
+    <div class="job-pill is-side-arm" title="교체용 보조무기 · ${h(record.sidearm)}"><dt>보조</dt><dd>${pixelIconHTML(sideIcon, 16)}<span>${h(record.sidearm)}</span></dd></div>
   </dl>`;
 }
 
-function detailWeaponsHTML(record) {
-  const mainIcon = resolveJobWeaponIcon(record.weapon);
-  const sideIcon = resolveJobWeaponIcon(record.sidearm);
-  return `<dl class="job-stance-grid" aria-label="주무기와 교체용 보조무기">
-    <div class="job-stance-card is-main">
-      <div class="job-stance-ico">${pixelIconHTML(mainIcon, 32)}</div>
-      <div class="job-stance-copy">
-        <dt class="dossier-mono">MAIN // 주무기</dt>
-        <dd><strong>${h(record.weapon)}</strong><small>관찰·해결 주 단서나 조우 완료 시 경험치 +5</small></dd>
+function awakeningDiamondsHTML(level) {
+  const count = level === 50 ? 1 : level === 75 ? 2 : level === 100 ? 3 : 0;
+  if (!count) return '';
+  return `<span class="job-awaken-pips" aria-label="${count}차 각성">${'<i aria-hidden="true"></i>'.repeat(count)}</span>`;
+}
+
+function specMatrixHTML(job, current, portraits) {
+  const mainIcon = resolveJobWeaponIcon(current.weapon);
+  const sideIcon = resolveJobWeaponIcon(current.sidearm);
+  const mentorChip = mentorLinkHTML(job.training, portraits);
+  const statText = job.training?.stat
+    ? `<strong>${h(job.training.stat)} 15+ → 유료 MP -1</strong><small>호흡 정비 한 턴 최대 4 MP 회복</small>`
+    : '<strong>호흡 정비 +4 MP</strong><small>한 턴에 최대 4 MP 회복</small>';
+  return `<dl class="job-spec-matrix" aria-label="직업 무기와 수련 사양">
+    <div class="job-spec-cell is-main">
+      <div class="job-spec-ico is-point">${pixelIconHTML(mainIcon, 32)}</div>
+      <div class="job-spec-copy">
+        <dt class="dossier-mono">MAIN // 주무기 · XP +5</dt>
+        <dd><strong>${h(current.weapon)}</strong><small>관찰·해결 주 단서나 조우 완료 시 경험치 +5</small></dd>
       </div>
     </div>
-    <div class="job-stance-card is-side">
-      <div class="job-stance-ico">${pixelIconHTML(sideIcon, 32)}</div>
-      <div class="job-stance-copy">
-        <dt class="dossier-mono">SIDE // 교체용 보조무기</dt>
-        <dd><strong>${h(record.sidearm)}</strong><small>유료 기술 MP·각성기 대기 -1 (최소 1 MP)</small></dd>
+    <div class="job-spec-cell is-side">
+      <div class="job-spec-ico is-sub">${pixelIconHTML(sideIcon, 32)}</div>
+      <div class="job-spec-copy">
+        <dt class="dossier-mono">SIDE // 보조무기 · MP·대기 -1</dt>
+        <dd><strong>${h(current.sidearm)}</strong><small>유료 기술 MP·각성기 대기 -1 (최소 1 MP)</small></dd>
+      </div>
+    </div>
+    <div class="job-spec-cell">
+      <div class="job-spec-ico">${jobGlyph('stat', 18)}</div>
+      <div class="job-spec-copy">
+        <dt class="dossier-mono">TRAINING // 주 능력치 수련</dt>
+        <dd>${statText}</dd>
+      </div>
+    </div>
+    <div class="job-spec-cell">
+      <div class="job-spec-ico">${jobGlyph('pin', 18)}</div>
+      <div class="job-spec-copy">
+        <dt class="dossier-mono">MENTOR // 수련 참고 인물</dt>
+        <dd>${mentorChip || '<span class="job-mentor-none">현장 독학 (지정 참고 인물 없음)</span>'}</dd>
       </div>
     </div>
   </dl>`;
@@ -82,14 +106,14 @@ function skillText(skill) {
 
 function jobSearchResults(jobs, query) {
   const term = searchText(query);
-  return jobs.flatMap(job => {
+  return jobs.flatMap((job, index) => {
     const general = [job.name, job.intro, job.weapon, job.sidearm, job.training?.stat, job.training?.mentor, job.training?.place, skillText(job.skill)].join(' ');
     const branches = searchText(general).includes(term) ? job.branches : job.branches.filter(branch => {
       const specific = [branch.name, branch.action, branch.weapon, branch.sidearm, ...branch.titles,
         ...[branch.skill, ...branch.awakenings].map(skillText)].join(' ');
       return searchText(specific).includes(term);
     });
-    return branches.length ? [{job, branches}] : [];
+    return branches.length ? [{job, branches, index}] : [];
   });
 }
 
@@ -98,34 +122,36 @@ export function jobResultsHTML(jobs, query, options = {}) {
   const matches = jobSearchResults(jobs, query);
   const count = matches.reduce((sum, match) => sum + match.branches.length, 0);
   return `<p class="job-count dossier-mono" role="status">기본직 ${matches.length} · 전문직 ${count}</p>
-    ${matches.length ? `<div class="jobs-grid">${matches.map(({job, branches}) => {
-      const weaponIcon = resolveJobWeaponIcon(job.weapon);
+    ${matches.length ? `<div class="jobs-grid">${matches.map(({job, branches, index}) => {
+      const code = 'JOB-' + String(index + 1).padStart(2, '0');
       const stat = job.training?.stat;
       const mentor = mentorLinkHTML(job.training, portraits, {compact: true});
       return `<article class="job-card">
-        <header class="job-card-head">
-          <a class="job-emblem is-card" href="${jobLink(job)}" aria-label="${h(job.name)} 기본직 상세 보기">
-            ${pixelIconHTML(weaponIcon, 32)}
-            <span class="job-emblem-tag dossier-mono">15</span>
-          </a>
-          <div class="job-card-meta">
-            <div class="job-card-title-row">
+        <div class="job-card-bar hatch-strip dossier-mono">
+          <span class="job-card-code">${h(code)}${stat ? ' // ' + h(stat) : ''}</span>
+          <span class="job-card-branches">${job.branches.length} PATHS</span>
+        </div>
+        <div class="job-card-inner">
+          <header class="job-card-head">
+            <a class="job-crest-box is-card" href="${jobLink(job)}" aria-label="${h(job.name)} 기본직 상세 보기">
+              ${jobEmblemHTML(job.id, 30)}
+            </a>
+            <div class="job-card-meta">
               <h3><a href="${jobLink(job)}">${h(job.name)}</a></h3>
-              ${stat ? `<span class="job-pill is-sub dossier-mono" title="주 능력치 ${h(stat)}">${jobGlyph('stat', 11)}${h(stat)}</span>` : ''}
+              ${cardWeaponsHTML(job)}
             </div>
-            ${cardWeaponsHTML(job)}
-          </div>
-        </header>
-        <p class="job-card-intro">${h(job.intro)}</p>
-        <footer class="job-card-foot">
-          <div class="job-card-foot-head">
-            <span class="job-foot-label dossier-mono">LV.30 전문직 분기</span>
-            ${mentor}
-          </div>
-          <ul class="job-paths" aria-label="${h(job.name)}의 전문직">${branches.map(branch =>
-            `<li><a href="${jobLink(job, branch)}">${pixelIconHTML(resolveJobWeaponIcon(branch.weapon), 16)}<span>${h(branch.name)}</span></a></li>`
-          ).join('')}</ul>
-        </footer>
+          </header>
+          <p class="job-card-intro">${h(job.intro)}</p>
+          <footer class="job-card-foot">
+            <div class="job-card-foot-head">
+              <span class="job-foot-label dossier-mono">LV.30 전문직 분기</span>
+              ${mentor}
+            </div>
+            <ul class="job-paths" aria-label="${h(job.name)}의 전문직">${branches.map(branch =>
+              `<li><a href="${jobLink(job, branch)}">${jobEmblemHTML(branch.id, 16)}<span>${h(branch.name)}</span></a></li>`
+            ).join('')}</ul>
+          </footer>
+        </div>
       </article>`;
     }).join('')}</div>` : '<p class="empty-box">일치하는 직업이 없습니다. 다른 직업명이나 무기, 기술을 입력해 주세요.</p>'}`;
 }
@@ -146,8 +172,8 @@ function indexHTML(jobs, query, options = {}) {
         </div>
         <div class="job-novice-arms" aria-label="견습 기본 무기">
           <span class="dossier-mono job-novice-k">견습 무기</span>
-          <span class="job-pill">${daggerIco}<strong>단검</strong></span>
-          <span class="job-pill">${clubIco}<span>곤봉</span></span>
+          <span class="job-pill is-main-arm">${daggerIco}<strong>단검</strong></span>
+          <span class="job-pill is-side-arm">${clubIco}<span>곤봉</span></span>
         </div>
       </div>
       <details class="job-progression"><summary>견습부터 개척기 전승까지</summary>
@@ -169,53 +195,50 @@ function indexHTML(jobs, query, options = {}) {
 
 function skillHTML(level, title, skill, {isAwakening = false} = {}) {
   const effectMeta = effects[skill.effect] || {label: skill.effect || '기술', short: '기술'};
-  const skillIcon = resolveJobSkillIcon(skill);
   const baseMp = skill.mpCost || 0;
   const abilityMp = baseMp + skill.power + 1;
   const variants = [
-    ['trait', '형질 운용', '형질', skill.trait, skill.traitMatch],
-    ['ability', '이능 응용', '이능', skill.ability, skill.abilityMatch],
+    ['trait', '형질 운용', skill.trait, skill.traitMatch],
+    ['ability', '이능 응용', skill.ability, skill.abilityMatch],
   ];
   return `<li class="job-skill${isAwakening ? ' is-awakening' : ''}">
-      <div class="job-skill-main">
-        <div class="job-emblem is-skill">
-          ${pixelIconHTML(skillIcon, 32)}
-          <span class="job-emblem-tag dossier-mono${isAwakening ? ' is-point' : ''}">Lv.${level}</span>
-        </div>
-        <div class="job-skill-body">
-          <div class="job-skill-head">
-            <div class="job-skill-titles">
-              <span class="job-rank">${h(title)}</span>
-              <h3>${h(skill.name)}</h3>
-            </div>
-            <span class="job-pill ${isAwakening ? 'is-point' : 'is-sub'}">${jobGlyph('ef-' + skill.effect, 12)}${h(effectMeta.short)}</span>
-          </div>
-          <p class="job-skill-desc">${h(skill.text)}</p>
-          <div class="job-skill-effect" aria-label="기술 효과와 수치">
-            <span class="job-pill is-sub">${jobGlyph('ef-' + skill.effect, 11)}${h(effectMeta.label)}</span>
-            <span class="job-pill dossier-mono">${jobGlyph('power', 11)}위력 ${h(skill.power)}</span>
-            <span class="job-pill dossier-mono">${jobGlyph('mp', 11)}기본 ${h(baseMp)} MP</span>
-            <span class="job-pill is-sub dossier-mono">${jobGlyph('ability', 11)}이능 ${h(abilityMp)} MP</span>
-          </div>
-        </div>
+      <div class="job-tl-node">
+        <div class="job-tl-box" title="${h(effectMeta.label)}">${jobGlyph('ef-' + skill.effect, 20)}</div>
+        <span class="job-tl-lv dossier-mono">Lv.${level}</span>
+        ${awakeningDiamondsHTML(level)}
       </div>
-      <details class="job-variants">
-        <summary>
-          <span class="job-var-chev" aria-hidden="true">▸</span>
-          <span>형질·이능에 따른 운용</span>
-          <span class="job-var-hints">
-            <span class="job-var-hint is-trait">${jobGlyph('trait', 11)}형질</span>
-            <span class="job-var-hint is-ability">${jobGlyph('ability', 11)}이능</span>
-          </span>
-        </summary>
-        <dl>${variants.map(([kind, label, badge, text, terms]) => `<div class="job-variant-row is-${kind}">
-          <dt><span class="job-pill ${kind === 'trait' ? 'is-point' : 'is-sub'}">${jobGlyph(kind, 11)}${h(badge)}</span><span class="sr-only">${h(label)}</span></dt>
-          <dd>${h(text)}
-            ${terms?.length ? `<small class="job-match">적용 기록 · ${h(terms.join(' / '))}</small>` : ''}
-            ${kind === 'trait' && skill.minimumStrength ? `<small class="job-match">강도 수치 기입 시 ${h(skill.minimumStrength)} 이상</small>` : ''}
-          </dd>
-        </div>`).join('')}</dl>
-      </details>
+      <div class="job-tl-card">
+        <div class="job-skill-head">
+          <div class="job-skill-titles">
+            <span class="job-rank dossier-mono">${h(title)}</span>
+            <h3>${h(skill.name)}</h3>
+          </div>
+          <div class="job-skill-badges">
+            <span class="job-pill is-point" title="형질 운용 보유">${jobGlyph('trait', 11)}형질</span>
+            <span class="job-pill is-sub" title="이능 응용 보유">${jobGlyph('ability', 11)}이능</span>
+          </div>
+        </div>
+        <p class="job-skill-desc">${h(skill.text)}</p>
+        <div class="job-skill-effect" aria-label="기술 효과와 수치">
+          <span class="job-pill is-sub">${jobGlyph('ef-' + skill.effect, 11)}${h(effectMeta.label)}</span>
+          <span class="job-pill dossier-mono">${jobGlyph('power', 11)}위력 ${h(skill.power)}</span>
+          <span class="job-pill dossier-mono">${jobGlyph('mp', 11)}기본 ${h(baseMp)} MP</span>
+          <span class="job-pill is-sub dossier-mono">${jobGlyph('ability', 11)}이능 ${h(abilityMp)} MP</span>
+        </div>
+        <details class="job-variants">
+          <summary>
+            <span class="job-var-chev" aria-hidden="true">▸</span>
+            <span>형질·이능에 따른 운용</span>
+          </summary>
+          <dl class="job-variants-grid">${variants.map(([kind, label, text, terms]) => `<div class="job-variant-card is-${kind}">
+            <dt>${jobGlyph(kind, 13)}<span>${h(label)}</span></dt>
+            <dd><p>${h(text)}</p>
+              ${terms?.length ? `<small class="job-match">적용 기록 · ${h(terms.join(' / '))}</small>` : ''}
+              ${kind === 'trait' && skill.minimumStrength ? `<small class="job-match">강도 수치 기입 시 ${h(skill.minimumStrength)} 이상</small>` : ''}
+            </dd>
+          </div>`).join('')}</dl>
+        </details>
+      </div>
     </li>`;
 }
 
@@ -224,58 +247,53 @@ function detailHTML(jobs, job, branch, options = {}) {
   const current = branch || job;
   const jobIndex = jobs.indexOf(job);
   const jobCode = jobIndex >= 0 ? 'JOB-' + String(jobIndex + 1).padStart(2, '0') : 'JOB';
-  const currentWeaponIcon = resolveJobWeaponIcon(current.weapon);
-  const parentWeaponIcon = resolveJobWeaponIcon(job.weapon);
   const branches = job.branches.map(item =>
-    `<li><a href="${jobLink(job, item)}"${branch === item ? ' aria-current="page"' : ''}>${pixelIconHTML(resolveJobWeaponIcon(item.weapon), 16)}<span>${h(item.name)}</span></a></li>`
+    `<li><a href="${jobLink(job, item)}"${branch === item ? ' aria-current="page"' : ''}>${jobEmblemHTML(item.id, 16)}<span>${h(item.name)}</span></a></li>`
   ).join('');
   const entries = branch
     ? [skillHTML(30, branch.name, branch.skill),
         ...branch.awakenings.map((skill, i) => skillHTML(awakeningLevels[i], branch.titles[i], skill, {isAwakening: true}))]
     : [skillHTML(15, job.name, job.skill)];
-  const mentorChip = mentorLinkHTML(job.training, portraits);
   return `<nav class="job-crumb" aria-label="직업 목차"><a href="#jobs">전체 직업</a>
       ${branch ? `<span aria-hidden="true">/</span><a href="${jobLink(job)}">${h(job.name)}</a>` : ''}
       <span aria-hidden="true">/</span><span aria-current="page">${h(current.name)}</span></nav>
     <div class="job-record">
       <article class="job-document dossier-panel">
         <div class="panel-head hatch-strip">
-          <span class="dossier-mono">Lv.${branch ? '30 // 전문직' : '15 // 기본직'}</span>
-          <span class="dossier-mono panel-sub-pill">${h(jobCode)}${job.training?.stat ? ' · ' + h(job.training.stat) : ''}</span>
+          <span class="dossier-mono">[ ↘ ${h(jobCode)} // LV.${branch ? '30 전문직' : '15 기본직'} ]</span>
+          <span class="dossier-mono panel-count">${branch ? '3 AWAKENINGS' : job.branches.length + ' BRANCHES'}</span>
         </div>
         <div class="job-document-body">
           <header class="doc-banner job-hero-banner">
-            <div class="job-emblem is-hero">
-              ${pixelIconHTML(currentWeaponIcon, 32)}
-              <span class="job-emblem-tag dossier-mono is-point">Lv.${branch ? 30 : 15}</span>
+            <div class="job-crest-box is-hero">
+              ${jobEmblemHTML(branch ? branch.id : job.id, 36)}
             </div>
             <div class="job-hero-copy">
               <div class="job-hero-title-row">
+                <span class="job-split-tag dossier-mono">
+                  <span class="job-split-k">LV.${branch ? 30 : 15}</span>
+                  <span class="job-split-v">${branch ? h(job.name) + ' 계열' : '기본직'}</span>
+                </span>
                 <h1>${h(current.name)}</h1>
-                ${job.training?.stat ? `<span class="job-pill is-sub dossier-mono">${jobGlyph('stat', 11)}주 능력치 ${h(job.training.stat)}</span>` : ''}
-                ${mentorChip}
               </div>
               <p class="standfirst-bar">${h(branch ? branch.action : job.intro)}</p>
             </div>
           </header>
-          ${detailWeaponsHTML(current)}
-          <div class="job-training-strip">
-            ${job.training ? `<p class="job-rule-row">${jobGlyph('stat', 13)}<span><strong>수련 보정</strong> · 주 능력치 <b>${h(job.training.stat)} 15 이상</b>이면 유료 기술의 MP 비용 1 감소 · 호흡 정비 한 턴 최대 4 MP 회복</span></p>` : '<p class="job-rule-row">' + jobGlyph('mp', 13) + '<span><strong>호흡 정비</strong> · 한 턴에 최대 4 MP를 회복한다.</span></p>'}
-            ${job.training?.specialty ? `<p class="job-rule-row is-specialty">${jobGlyph('ef-insight', 13)}<span><strong>직업 특기</strong> · ${h(job.training.specialty)}</span></p>` : ''}
-          </div>
+          ${specMatrixHTML(job, current, portraits)}
+          ${job.training?.specialty ? `<div class="job-specialty-banner">${jobGlyph('ef-insight', 14)}<span><strong>직업 특기</strong> · ${h(job.training.specialty)}</span></div>` : ''}
           <section class="job-skills-section">
             <header class="job-skills-head">
-              <h2>${jobGlyph('ability', 15)}<span>${branch ? '전문 기술과 각성기' : '기본 기술'}</span></h2>
-              <span class="dossier-mono job-skills-count">${entries.length} SKILLS</span>
+              <h2>${jobGlyph('rules', 15)}<span>${branch ? '전문 기술 · 각성 계보' : '기본 기술'}</span></h2>
+              <span class="dossier-mono job-skills-count">${branch ? 'LV.30 → 50 → 75 → 100' : 'LV.15 BASE'}</span>
             </header>
-            <ol class="job-skills">${entries.join('')}</ol>
+            <ol class="job-skills${entries.length > 1 ? ' is-timeline' : ''}">${entries.join('')}</ol>
           </section>
           ${branch ? `<p class="job-condition">${jobGlyph('crown', 14)}<span>Lv.100 최종 각성에는 100층 귀환자의 인장이 필요하다. Lv.150에는 101층 이상을 탐사하고 익힌 기술 하나를 골라 개척기를 창안한다. Lv.200에 정상 조우를 마치면 그 기술을 전승한다. 두 단계 모두 전문직 무기를 이어 쓴다.</span></p>` : ''}
         </div>
       </article>
       <nav class="job-siblings dossier-panel" aria-label="${h(job.name)} 전직 갈래">
         <div class="panel-head hatch-strip"><span class="job-siblings-head">${jobGlyph('branch', 12)}<span>Lv.30 전직 갈래</span></span></div>
-        <a class="job-parent" href="${jobLink(job)}"${!branch ? ' aria-current="page"' : ''}>${pixelIconHTML(parentWeaponIcon, 16)}<span>${h(job.name)}</span><small class="dossier-mono">Lv.15</small></a>
+        <a class="job-parent" href="${jobLink(job)}"${!branch ? ' aria-current="page"' : ''}>${jobEmblemHTML(job.id, 17)}<span>${h(job.name)}</span><small class="dossier-mono">Lv.15</small></a>
         <ul class="job-paths">${branches}</ul>
       </nav>
     </div>`;
