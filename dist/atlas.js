@@ -193,7 +193,7 @@ function fontPickerHTML() {
 }
 
 // 전용 풍경 그림이 있는 도시. 그림이 아직 없는 마을은 빈 이미지 대신 그림 자리를 비워 둔다.
-const CITY_ART = new Set(['bellgate', 'redforge', 'sailport', 'floodgarden']);
+const CITY_ART = new Set(['bellgate', 'redforge', 'sailport', 'floodgarden', 'orchardfold', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere']);
 
 function cityPicture(city, attrs = '') {
   if (!CITY_ART.has(city.id)) return '';
@@ -1090,7 +1090,7 @@ function renderReaderLayout(part, id) {
     if (!id) {
       return `<div class="reader-wrap">
         <header class="reader-page-head dossier-panel">
-          <div class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ 02 CTY // 주요 도시 ]</span><span class="dossier-mono panel-count">04 SECTORS</span></div>
+          <div class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ 02 CTY // 주요 도시 ]</span><span class="dossier-mono panel-count">${String(lore.cities.length).padStart(2, '0')} SECTORS</span></div>
           <div class="reader-page-copy"><h1>주요 도시</h1><p>${h(DESCRIPTIONS.cities)}</p></div>
         </header>
         ${cityRouteStrip()}
