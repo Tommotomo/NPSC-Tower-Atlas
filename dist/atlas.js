@@ -29,10 +29,16 @@ const CATEGORY_META = {
 
 const CITY_TIERS = {
   bellgate: {code: '00F', zone: '탑 바깥', exits: ['redforge', 'orchardfold']},
-  orchardfold: {code: '00W', zone: '탑 바깥 · 들녘', exits: ['bellgate']},
+  orchardfold: {code: '00W', zone: '탑 바깥 · 들녘', exits: ['bellgate', 'fourways']},
   redforge: {code: '01F', zone: '하층', exits: ['bellgate', 'sailport']},
-  sailport: {code: '02F', zone: '중층', exits: ['redforge', 'floodgarden']},
+  sailport: {code: '02F', zone: '중층', exits: ['redforge', 'floodgarden', 'cloudanchor']},
   floodgarden: {code: '03F', zone: '상층', exits: ['sailport']},
+  fourways: {code: '00W', zone: '탑 바깥 · 갈림목', exits: ['orchardfold', 'sunveil', 'charwood', 'sumbi']},
+  sunveil: {code: '00S', zone: '볕모래 사막', exits: ['fourways', 'cloudanchor']},
+  charwood: {code: '00N', zone: '산군숲', exits: ['fourways', 'scalemere']},
+  sumbi: {code: '00W', zone: '숨비 바다', exits: ['fourways', 'scalemere']},
+  cloudanchor: {code: '00U', zone: '뜬섬 군도', exits: ['sailport', 'sunveil']},
+  scalemere: {code: '00E', zone: '청린국', exits: ['charwood', 'sumbi']},
 };
 
 // Canonical area visitors matching NPSC · 탑 등반 encounter routes.
@@ -42,6 +48,12 @@ const CITY_VISITORS = {
   sailport: ['차무연', '사현서', '사현우', '도의현', '천태율', '원새벽', '채이레', '위재이', '연혜성', '주연호', '하늘'],
   floodgarden: ['미리암', '모세', '단우주', '편도아', '남궁헌', '사현우', '도의현', '위새봄', '원새벽'],
   orchardfold: ['위새봄', '하늘', '단우주', '남라온', '원새벽'],
+  fourways: ['원새벽', '하늘', '채이레', '위재이', '단우주'],
+  sunveil: ['차무연', '천태율', '사현서', '하늘', '원새벽'],
+  charwood: ['위새봄', '단우주', '편도아', '남라온', '미리암'],
+  sumbi: ['차무연', '원새벽', '하늘', '사현우', '연혜성'],
+  cloudanchor: ['위재이', '채이레', '천태율', '주연호', '하늘'],
+  scalemere: ['편도아', '사현서', '도의현', '연혜성', '미리암'],
 };
 
 const DESCRIPTIONS = {
