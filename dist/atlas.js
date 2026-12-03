@@ -58,7 +58,7 @@ const CITY_VISITORS = {
 
 const DESCRIPTIONS = {
   world: '탑을 오르는 사람과 그곳에 사는 사람이 같은 길을 어떻게 쓰는지 살펴본다.',
-  cities: '탑 바깥의 성시부터 상층의 수몰 정원까지, 길을 따라 각 도시의 일상과 생업을 읽는다.',
+  cities: '탑 바깥 먼 땅의 마을부터 상층의 수몰 정원까지, 길을 따라 각 도시의 일상과 생업을 읽는다.',
   society: '길을 보수하고 곡물을 나누고 빈집의 문을 여는 사람들의 약속.',
   systems: '등반자의 판정부터 현장 준비와 동행에 이르기까지, 탑에서 통하는 규칙.',
   people: '탑에서 만나는 동료와 주민, 비공식 랜덤 NPC의 내력과 말투를 함께 읽는다.',
@@ -697,7 +697,7 @@ function consoleRightIntel(part, id) {
     </header>
     <div class="intel-scroll">
       <div class="telemetry-grid">
-        <a class="tele-box" href="#cities"><strong class="dossier-mono">04</strong><span class="dossier-mono">CITIES</span></a>
+        <a class="tele-box" href="#cities"><strong class="dossier-mono">${String(lore.cities.length).padStart(2, '0')}</strong><span class="dossier-mono">CITIES</span></a>
         <a class="tele-box" href="#people"><strong class="dossier-mono">${cast.length}</strong><span class="dossier-mono">NPCS</span></a>
         <a class="tele-box" href="#society"><strong class="dossier-mono">${String(lore.world.length + lore.society.length + lore.systems.length).padStart(2, '0')}</strong><span class="dossier-mono">DOCS</span></a>
         <a class="tele-box" href="#people"><strong class="dossier-mono">0${groups.length}</strong><span class="dossier-mono">GROUPS</span></a>
@@ -741,7 +741,7 @@ function consoleStageBody(part, id) {
         <div class="hero-overlay">
           <span class="hero-kicker dossier-mono">[ ↘ 00F // ${h(city.kind)} ]</span>
           <h1>탑 아래, <em>${h(city.name)}</em></h1>
-          <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. 네 도시와 ${cast.length}명의 기록이 이곳에서 이어진다.</p>
+          <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. ${lore.cities.length}개 도시와 ${cast.length}명의 기록이 이곳에서 이어진다.</p>
           <div class="hero-actions">
             <a class="cta-btn primary" href="${url('cities', city.id)}">종문성 기록 열기 →</a>
             <a class="cta-btn secondary" href="#people">인물 ${cast.length}명 명부</a>
@@ -754,7 +754,7 @@ function consoleStageBody(part, id) {
         <div><p>${h(opening.lead)}</p><a class="inline-link dossier-mono" href="${url('world', opening.id)}">세계관 전문 읽기 →</a></div>
       </section>
       <section class="deck-block">
-        <header class="deck-head"><h2>네 도시의 풍경</h2><a class="inline-link dossier-mono" href="#cities">ALL 04 →</a></header>
+        <header class="deck-head"><h2>도시의 풍경</h2><a class="inline-link dossier-mono" href="#cities">ALL ${String(lore.cities.length).padStart(2, '0')} →</a></header>
         <div class="sector-grid is-console">${lore.cities.map(cityCard).join('')}</div>
       </section>
       <section class="deck-block">
@@ -762,8 +762,8 @@ function consoleStageBody(part, id) {
         <div class="op-grid is-featured-console">${featured.map(p => personCard(p, {compact: true})).join('')}</div>
       </section>
       <div class="split-tables">
-        <section class="deck-block"><header class="deck-head"><h2>탑의 사회</h2><a class="inline-link dossier-mono" href="#society">ALL 05 →</a></header>${recordRows('society', lore.society)}</section>
-        <section class="deck-block"><header class="deck-head"><h2>등반 시스템</h2><a class="inline-link dossier-mono" href="#systems">ALL 05 →</a></header>${recordRows('systems', lore.systems)}</section>
+        <section class="deck-block"><header class="deck-head"><h2>탑의 사회</h2><a class="inline-link dossier-mono" href="#society">ALL ${String(lore.society.length).padStart(2, '0')} →</a></header>${recordRows('society', lore.society)}</section>
+        <section class="deck-block"><header class="deck-head"><h2>등반 시스템</h2><a class="inline-link dossier-mono" href="#systems">ALL ${String(lore.systems.length).padStart(2, '0')} →</a></header>${recordRows('systems', lore.systems)}</section>
       </div>`;
   }
 
@@ -884,7 +884,7 @@ function readerHome() {
       <div class="hero-overlay">
         <span class="hero-kicker dossier-mono">[ ↘ 00F // ${h(city.kind)} ]</span>
         <h1>탑 아래, <em>${h(city.name)}</em></h1>
-        <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. 네 도시와 ${cast.length}명의 인물 기록을 한곳에 모았다.</p>
+        <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. ${lore.cities.length}개 도시와 ${cast.length}명의 인물 기록을 한곳에 모았다.</p>
         <div class="hero-actions">
           <a class="cta-btn primary" href="${url('cities', city.id)}">종문성 둘러보기 →</a>
           <a class="cta-btn secondary" href="#people">인물 명부 (${cast.length}명)</a>
@@ -897,7 +897,7 @@ function readerHome() {
       <div><p>${h(opening.lead)}</p><a class="inline-link dossier-mono" href="${url('world', opening.id)}">탑의 세계 읽기 →</a></div>
     </section>
     <section class="deck-block">
-      <header class="deck-head"><h2>네 도시의 풍경</h2><a class="inline-link dossier-mono" href="#cities">도시 전체 보기 →</a></header>
+      <header class="deck-head"><h2>도시의 풍경</h2><a class="inline-link dossier-mono" href="#cities">도시 전체 보기 →</a></header>
       <div class="sector-grid is-reader">${lore.cities.map(cityCard).join('')}</div>
     </section>
     <section class="deck-block">
@@ -998,7 +998,7 @@ function readerCityDetail(city) {
       <aside class="reader-sticky-toc dossier-panel" aria-label="도시 목차 및 인물">
         <header class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ 02 CTY // SECTORS ]</span></header>
         <div class="toc-inner">
-          <nav class="rail-doc-list" aria-label="4개 도시">${lore.cities.map(c =>
+          <nav class="rail-doc-list" aria-label="${lore.cities.length}개 도시">${lore.cities.map(c =>
             `<a class="rail-doc-link${c.id === city.id ? ' is-active' : ''}" href="${url('cities', c.id)}"><span class="dossier-mono">${h(CITY_TIERS[c.id].code)}</span> ${h(c.name)}</a>`
           ).join('')}</nav>
           <div class="rail-section-label dossier-mono">SECTIONS</div>
