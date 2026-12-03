@@ -24,10 +24,12 @@ const CATEGORY_META = {
   systems: {code: '04 SYS', label: '시스템'},
   people: {code: '05 NPC', label: '인물'},
   jobs: {code: '06 JOB', label: '직업'},
+  events: {code: '07 EVT', label: '종루 소식'},
 };
 
 const CITY_TIERS = {
-  bellgate: {code: '00F', zone: '탑 바깥', exits: ['redforge']},
+  bellgate: {code: '00F', zone: '탑 바깥', exits: ['redforge', 'orchardfold']},
+  orchardfold: {code: '00W', zone: '탑 바깥 · 들녘', exits: ['bellgate']},
   redforge: {code: '01F', zone: '하층', exits: ['bellgate', 'sailport']},
   sailport: {code: '02F', zone: '중층', exits: ['redforge', 'floodgarden']},
   floodgarden: {code: '03F', zone: '상층', exits: ['sailport']},
@@ -39,6 +41,7 @@ const CITY_VISITORS = {
   redforge: ['백해든', '남라온', '강서하', '탁나비', '카인', '원새벽', '단우주', '채이레', '위재이'],
   sailport: ['차무연', '사현서', '사현우', '도의현', '천태율', '원새벽', '채이레', '위재이', '연혜성', '주연호', '하늘'],
   floodgarden: ['미리암', '모세', '단우주', '편도아', '남궁헌', '사현우', '도의현', '위새봄', '원새벽'],
+  orchardfold: ['위새봄', '하늘', '단우주', '남라온', '원새벽'],
 };
 
 const DESCRIPTIONS = {
@@ -47,6 +50,7 @@ const DESCRIPTIONS = {
   society: '길을 보수하고 곡물을 나누고 빈집의 문을 여는 사람들의 약속.',
   systems: '등반자의 판정부터 현장 준비와 동행에 이르기까지, 탑에서 통하는 규칙.',
   people: '탑에서 만나는 동료와 주민, 비공식 랜덤 NPC의 내력과 말투를 함께 읽는다.',
+  events: '게임의 종루 소식판에 정기적으로 올라오는 사건의 원고. 등반자가 수락한 사건만 이야기에 들어오고, 나머지는 등반자 없이 결말을 맞는다.',
 };
 
 const main = document.getElementById('main-content');
@@ -176,7 +180,11 @@ function fontPickerHTML() {
   </label>`;
 }
 
+// 전용 풍경 그림이 있는 도시. 그림이 아직 없는 마을은 빈 이미지 대신 그림 자리를 비워 둔다.
+const CITY_ART = new Set(['bellgate', 'redforge', 'sailport', 'floodgarden']);
+
 function cityPicture(city, attrs = '') {
+  if (!CITY_ART.has(city.id)) return '';
   return `<img src="./assets/${encodeURIComponent(city.id)}.webp" alt="${h(city.name + '의 풍경')}" ${attrs}>`;
 }
 
@@ -345,6 +353,34 @@ function recordRows(part, rows) {
       <span class="row-lead">${h(row.lead)}</span>
       <span class="dossier-mono row-arrow" aria-hidden="true">→</span>
     </a>`).join('')}</div>`;
+}
+
+// 종루 소식 원형(events.json)을 기록 문서 형식으로 읽는다. 게임에는 model/sync-events.mjs로 옮긴다.
+function eventRecords(doc) {
+  if (!doc || !Array.isArray(doc.archetypes)) return [];
+  const categories = new Map((doc.categories || []).map(row => [row.id, row.label]));
+  const placeNames = {bellgate: '종문성', redforge: '노을쇠', sailport: '돛나루', floodgarden: '물버들뜰', tower0: '0층 문턱도시'};
+  const statNames = {STR: '근력', DEX: '민첩', INT: '지능', VIT: '체력', WIS: '지혜', LUK: '행운'};
+  const byId = new Map([...doc.archetypes, ...(doc.seasonals || [])].map(row => [row.id, row]));
+  return [...doc.archetypes, ...(doc.seasonals || [])].map(row => {
+    const when = row.months ? row.season + ' 절기 · ' + row.months.map(m => m + '월').join('·') : '정기 소식';
+    const options = row.choice.options.map(option => {
+      const outcome = row.outcomes[option.id];
+      const next = outcome.next && byId.get(outcome.next);
+      return '‘' + option.label + '’ → ' + outcome.line + (next ? ' (다음에 「' + next.title + '」 소식이 올 수 있다.)' : '');
+    });
+    return {
+      id: row.id, title: row.title,
+      lead: categories.get(row.category) + ' · ' + when + ' · ' + row.places.map(place => placeNames[place] || place).join('/') + ' · ' + row.duration + '일 · ' + row.notice,
+      sections: [
+        {title: '징후', text: row.omen},
+        {title: '관련 인물', text: row.people.join(' · ')},
+        ...row.roles.map(role => ({title: '역할 · ' + role.label, text: role.summary + ' (' + (statNames[role.stat] || role.stat) + ' 판정)\n' + role.stages.map((stage, i) => (i + 1) + '. ' + stage).join('\n')})),
+        {title: '2단계 선택 · ' + row.choice.prompt, text: options.join('\n')},
+        {title: '수락하지 않았을 때', text: row.fallback},
+      ],
+    };
+  });
 }
 
 function sectionsHTML(record) {
@@ -516,8 +552,9 @@ function consoleLeftRail(part, id) {
     ['cities', '02 CTY · 주요 도시', lore.cities],
     ['society', '03 SOC · 탑의 사회', lore.society],
     ['systems', '04 SYS · 등반 시스템', lore.systems],
+    ['events', '07 EVT · 종루 소식', lore.events],
   ];
-  const activeRecord = ['world', 'society', 'systems'].includes(part) && id
+  const activeRecord = ['world', 'society', 'systems', 'events'].includes(part) && id
     ? lore[part].find(r => r.id === id)
     : null;
   const sectionsNav = activeRecord
@@ -736,7 +773,7 @@ function consoleStageBody(part, id) {
       <div class="article-body">${sectionsHTML(city)}${adjacentNav('cities', lore.cities, city, 'name', 'id')}</div>`;
   }
 
-  if (['world', 'society', 'systems'].includes(part)) {
+  if (['world', 'society', 'systems', 'events'].includes(part)) {
     const records = lore[part];
     if (!id) {
       return `<p class="standfirst-bar">${h(DESCRIPTIONS[part])}</p>
@@ -985,7 +1022,7 @@ function readerLorePage(part, id) {
     return `<div class="reader-wrap">
       <header class="reader-page-head dossier-panel">
         <div class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ ${h(CATEGORY_META[part].code)} // ${h(CATEGORY_META[part].label)} ]</span><span class="dossier-mono panel-count">${records.length} DOCS</span></div>
-        <div class="reader-page-copy"><h1>${h({world: '탑의 세계', society: '탑의 사회', systems: '등반 시스템'}[part])}</h1><p>${h(DESCRIPTIONS[part])}</p></div>
+        <div class="reader-page-copy"><h1>${h({world: '탑의 세계', society: '탑의 사회', systems: '등반 시스템', events: '종루 소식'}[part])}</h1><p>${h(DESCRIPTIONS[part])}</p></div>
       </header>
       <div class="chapter-tile-grid is-reader">${records.map((r, idx) => `
         <a class="chapter-card" href="${url(part, r.id)}">
@@ -1052,7 +1089,7 @@ function renderReaderLayout(part, id) {
     const person = cast.find(p => p.name === id);
     return person ? readerPersonDetail(person) : `<div class="reader-wrap">${missingView()}</div>`;
   }
-  if (['world', 'society', 'systems'].includes(part)) return readerLorePage(part, id);
+  if (['world', 'society', 'systems', 'events'].includes(part)) return readerLorePage(part, id);
   return `<div class="reader-wrap">${missingView()}</div>`;
 }
 
@@ -1068,7 +1105,7 @@ function resolvePageTitle(part, id) {
   if (part === 'home') return '브리핑 대시보드';
   if (part === 'cities') return (id && lore.cities.find(c => c.id === id)?.name) || '주요 도시';
   if (part === 'people') return (id && cast.find(p => p.name === id)?.name) || '인물 명부';
-  if (['world', 'society', 'systems'].includes(part)) {
+  if (['world', 'society', 'systems', 'events'].includes(part)) {
     return (id && lore[part].find(r => r.id === id)?.title) || CATEGORY_META[part].label;
   }
   return '도시록';
@@ -1453,10 +1490,10 @@ async function start() {
       if (!response.ok) throw Error();
       return response.json();
     };
-    const [world, characters, portraits, context] = await Promise.all([
-      ...['lore', 'cast', 'portraits', 'cast-context'].map(read), loadJobs(),
+    const [world, characters, portraits, context, events] = await Promise.all([
+      ...['lore', 'cast', 'portraits', 'cast-context'].map(read), read('events').catch(() => null), loadJobs(),
     ]);
-    lore = world;
+    lore = {...world, events: eventRecords(events)};
     cast = characters;
     castContext = context;
     portraitByName = new Map(portraits.map(p => [p.name, p]));
