@@ -181,13 +181,14 @@ function cityPicture(city, attrs = '') {
 }
 
 function personImage(person, attrs = '') {
-  const asset = portraitByName.get(person.name)?.asset;
+  const unofficial = person.canon === false;
+  const asset = portraitByName.get(person.name)?.asset || (unofficial ? 'npc-extra-silhouette.webp' : '');
   if (!asset) return '<span class="portrait-fallback dossier-mono">' + h(person.name.slice(0, 2)) + '</span>';
-  return `<img src="./assets/portraits/${encodeURIComponent(asset.replace(/^portraits\//, ''))}" alt="${h(person.name + '의 NPSC 원전 초상')}" ${attrs}>`;
+  return `<img src="./assets/portraits/${encodeURIComponent(asset.replace(/^portraits\//, ''))}" alt="${h(person.name + (unofficial ? '의 비공식 NPC 초상' : '의 NPSC 원전 초상'))}" ${attrs}>`;
 }
 
 function portraitCaption(person) {
-  return person.canon === false ? '비공식 랜덤 NPC · 초상 미등록' : 'NPSC CANON PORTRAIT';
+  return person.canon === false ? '비공식 랜덤 NPC · 공용 실루엣' : 'NPSC CANON PORTRAIT';
 }
 
 function paragraphs(lines) {
