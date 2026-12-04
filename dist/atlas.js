@@ -407,8 +407,37 @@ function sectionsHTML(record) {
         <span class="dossier-mono chapter-num">${String(i + 1).padStart(2, '0')}</span>
         <h2>${h(sec.title)}</h2>
       </header>
-      <div class="chapter-prose">${String(sec.text).split(/\n+/).map(p => `<p>${h(p)}</p>`).join('')}</div>
+      <div class="chapter-prose">${record.rich ? richProse(sec.text) : String(sec.text).split(/\n+/).map(p => `<p>${h(p)}</p>`).join('')}</div>
+      ${(sec.figures || []).map(figureHTML).join('')}
     </section>`).join('');
+}
+
+// rich 문서(예: 시스템 · 뒤뜰)의 가벼운 표기.
+//   **핵심어**  굵게, 포인트색 밑줄   `수치`  서브색 칩
+//   · 로 시작하는 줄  목록           > 로 시작하는 줄  도움말 상자
+function richInline(text) {
+  return h(text)
+    .replace(/\*\*(.+?)\*\*/gu, '<strong class="prose-kw">$1</strong>')
+    .replace(/`(.+?)`/gu, '<span class="prose-val">$1</span>');
+}
+function richProse(text) {
+  const out = [];
+  let list = [];
+  const flush = () => { if (list.length) out.push(`<ul class="prose-list">${list.map(item => `<li>${richInline(item)}</li>`).join('')}</ul>`); list = []; };
+  for (const line of String(text).split(/\n+/u)) {
+    if (line.startsWith('· ')) { list.push(line.slice(2)); continue; }
+    flush();
+    if (line.startsWith('> ')) out.push(`<p class="prose-tip"><span class="dossier-mono prose-tip-k">TIP</span><span>${richInline(line.slice(2))}</span></p>`);
+    else out.push(`<p>${richInline(line)}</p>`);
+  }
+  flush();
+  return out.join('');
+}
+function figureHTML(fig) {
+  return `<figure class="prose-figure${fig.pixel ? ' is-pixel' : ''}${fig.size ? ' is-' + fig.size : ''}">
+        <img src="${h(fig.src)}" alt="${h(fig.alt || fig.caption || '')}" loading="lazy" decoding="async"${fig.width ? ` width="${h(fig.width)}" height="${h(fig.height)}"` : ''}>
+        ${fig.caption ? `<figcaption>${richInline(fig.caption)}</figcaption>` : ''}
+      </figure>`;
 }
 
 function adjacentNav(part, list, currentItem, labelKey = 'title', idKey = 'id') {
