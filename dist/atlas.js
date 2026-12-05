@@ -192,11 +192,12 @@ function fontPickerHTML() {
 }
 
 // 전용 풍경 그림이 있는 도시. 그림이 아직 없는 마을은 빈 이미지 대신 그림 자리를 비워 둔다.
-const CITY_ART = new Set(['bellgate', 'redforge', 'sailport', 'floodgarden', 'orchardfold', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere']);
+// 모두 게임과 같은 고화질 장면판(1536×1024)이며, 자르지 않고 칸에 맞추는 일은 CSS(object-fit)에 맡긴다.
+const CITY_ART = new Set(['bellgate', 'redforge', 'sailport', 'floodgarden', 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere', 'glimmercove', 'snowcrest', 'glowmarsh', 'feverbloom', 'windmane']);
 
 function cityPicture(city, attrs = '') {
   if (!CITY_ART.has(city.id)) return '';
-  return `<img src="./assets/${encodeURIComponent(city.id)}.webp" alt="${h(city.name + '의 풍경')}" ${attrs}>`;
+  return `<img src="./assets/${encodeURIComponent(city.id)}.webp" width="1536" height="1024" alt="${h(city.name + '의 풍경')}" ${attrs}>`;
 }
 
 // 인물 명부(목록 카드·인물 상세)에서는 배경을 지운 누끼 초상을 쓴다. 원본은 assets/portraits에 그대로 둔다.
