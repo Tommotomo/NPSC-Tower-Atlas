@@ -218,7 +218,7 @@ function indexHTML(jobs, query, options = {}) {
       <div class="reader-page-copy job-intro-head">
         <div class="job-intro-copy">
           <h1>등반자의 직업</h1>
-          <p>레벨 15에 기본직을, 레벨 30에 전문직을 고른다. 전문직에 따라 무기와 세 번의 각성기가 달라진다.</p>
+          <p>레벨 15에 기본직을, 레벨 30에 전문직을 고른다. 전문직에 따라 무기와 세 번의 각성기가 달라진다. 레벨 50·100·150에는 직업을 하나씩 더 배운다. <a class="inline-link" href="#systems/extra-jobs">추가 직업 →</a></p>
         </div>
         <div class="job-novice-arms" aria-label="견습 기본 무기">
           <span class="dossier-mono job-novice-k">견습 무기</span>
