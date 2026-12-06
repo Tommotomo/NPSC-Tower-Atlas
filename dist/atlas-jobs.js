@@ -1,5 +1,6 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {jobEmblemHTML, jobGlyph, pixelIconHTML, resolveJobWeaponIcon} from './atlas-job-icons.js?v=92ae2f317346';
+import {ROLE_LABEL, TIER_LABEL, baseFormula, effectText, fieldText, formulaText, healerGuardSpec, roleHeading, roleSpec, ATTACK_KIND, HEALER_GUARD_NAMES} from './atlas-skill-roles.js?v=4019ea19c08b';
 
 const awakeningLevels = [50, 75, 100];
 const STAT_KO = {STR: '근력', DEX: '민첩', INT: '지능', VIT: '체력', WIS: '지혜', LUK: '행운'};
@@ -10,23 +11,17 @@ const effects = {
   focus: {label: '탐사 마무리와 판정 준비', short: '집중'},
   rally: {label: '판정 준비와 MP 회복', short: '집결'},
 };
-// 전투에서 맡는 역할. 도시록에서만 쓰는 분류라 게임으로 넘기는 jobs.json에는 넣지 않는다.
-// 전문직(레벨 30)마다 하나씩 정한다. 기본직은 갈래가 여러 역할로 나뉠 수 있다.
+const levelTier = {15: 1, 30: 2, 50: 3, 75: 4, 100: 5};
+const attackOf = job => ['DEX', 'LUK'].includes(job?.training?.stat) ? 'precision' : ['INT', 'WIS'].includes(job?.training?.stat) ? 'arcane' : 'melee';
+// 전투에서 맡는 역할. 게임과 같은 jobs.json 기술의 combat.role을 그대로 읽는다(계수는 atlas-skill-roles.js).
+// 전문직(레벨 30)마다 하나. 기본직은 갈래가 여러 역할로 나뉠 수 있다.
 export const JOB_ROLES = [
-  {id: 'tank', label: '탱커', en: 'Tank', text: '앞에 서서 적의 공격을 받아내고 일행이 설 자리를 지킨다.'},
-  {id: 'dealer', label: '딜러', en: 'Damage', text: '틈을 만들어 적을 쓰러뜨린다. 근접 · 원거리 · 마법으로 나뉜다.'},
-  {id: 'healer', label: '힐러', en: 'Healer', text: '다친 동료의 체력을 되찾고 쓰러지지 않게 버틴다.'},
-  {id: 'support', label: '보조', en: 'Support', text: '정찰 · 강화 · 결계 · 보급으로 싸움의 판을 바꾼다.'},
+  {id: 'tank', label: '탱커', en: 'Tank', text: '앞에 서서 보호 · 도발 · 회피 · 보호막으로 일행이 받을 공격을 대신 받는다.'},
+  {id: 'dealer', label: '딜러', en: 'Damage', text: '가장 큰 피해를 준다. 돌진 · 저격 · 암살 · 마법으로 나뉜다.'},
+  {id: 'healer', label: '힐러', en: 'Healer', text: '다친 동료의 체력을 되찾는다. 스스로를 지킬 호신기를 따로 하나 갖는다.'},
+  {id: 'support', label: '보조', en: 'Support', text: '노출 · 속박 · 감속 · 봉인 · 고무 · 보급으로 싸움의 판을 바꾼다.'},
 ];
-const BRANCH_ROLE = {
-  paladin: 'tank', darkknight: 'tank', grappler: 'tank', spellbreaker: 'tank',
-  spellblade: 'dealer', duelist: 'dealer', destroyer: 'dealer', ranger: 'dealer', sniper: 'dealer',
-  assassin: 'dealer', tracker: 'dealer', frostmage: 'dealer', runescribe: 'dealer', astrologer: 'dealer',
-  healer: 'healer', monk: 'healer', chronomancer: 'healer', apothecary: 'healer', cook: 'healer',
-  'standard-bearer': 'support', windcaller: 'support', puppeteer: 'support', smith: 'support', explorer: 'support',
-  warder: 'support', transmuter: 'support', bard: 'support', sage: 'support', summoner: 'support', quartermaster: 'support',
-};
-export const branchRole = branch => JOB_ROLES.find(role => role.id === BRANCH_ROLE[branch?.id]) || JOB_ROLES[3];
+export const branchRole = branch => JOB_ROLES.find(role => role.id === branch?.skill?.combat?.role) || JOB_ROLES[3];
 const roleTag = branch => { const role = branchRole(branch); return `<span class="job-role-tag is-${role.id}">${h(role.label)}</span>`; };
 
 const jobLink = (job, branch) => '#jobs/' + [job.id, branch?.id].filter(Boolean).map(encodeURIComponent).join('/');
@@ -120,7 +115,8 @@ function specMatrixHTML(job, current, portraits) {
 
 function skillText(skill) {
   const effectLabel = effects[skill.effect]?.label || '';
-  return [skill.name, skill.text, effectLabel, skill.trait, skill.ability,
+  const role = skill.combat ? roleHeading(roleSpec(skill.combat, 1)) + ' ' + ROLE_LABEL[skill.combat.role] : '';
+  return [skill.name, skill.text, effectLabel, role, skill.trait, skill.ability,
     ...(skill.traitMatch || []), ...(skill.abilityMatch || [])].join(' ');
 }
 
@@ -247,10 +243,31 @@ function indexHTML(jobs, query, options = {}) {
     </section>`;
 }
 
-function skillHTML(level, title, skill, {isAwakening = false} = {}) {
+// 기술 설명: 분류 · 계산식 · 효과 · 비용 · 현장. 계수는 atlas-skill-roles.js 표.
+function roleSheetHTML(spec, attack, field) {
+  const heal = spec.role === 'healer';
+  const rows = [
+    ['분류', roleHeading(spec) + ' · ' + (heal ? '회복' : ATTACK_KIND[attack] + ' 공격')],
+    ['계산식', formulaText(spec), heal ? 'WIS는 등반자의 지혜 능력치' : baseFormula(attack)],
+    ['효과', effectText(spec)],
+    ['비용', 'MP ' + spec.mpCost + ' · 대기 ' + spec.cooldown + '라운드', '수련 능력치 15·30 이상이면 MP −1·−2, 보조 무기를 들면 MP −1'],
+    ['현장', field],
+  ].filter(([, value]) => value);
+  return `<dl class="job-role-sheet">${rows.map(([label, value, note]) =>
+    `<div><dt>${h(label)}</dt><dd>${h(value)}${note ? `<small>${h(note)}</small>` : ''}</dd></div>`).join('')}</dl>`;
+}
+
+function healerGuardHTML(job, tier) {
+  const spec = healerGuardSpec(tier);
+  const name = HEALER_GUARD_NAMES[job.id] || '호신의 일격';
+  return `<li class="job-skill is-guard"><div class="job-tl-node"><div class="job-tl-box">${jobGlyph('power', 20)}</div><span class="job-tl-lv dossier-mono">고정</span></div>
+    <div class="job-tl-card"><div class="job-skill-head"><div class="job-skill-titles"><span class="job-rank dossier-mono">힐러 호신기 · 준비 칸 밖</span><h3>${h(name)}</h3></div></div>
+    ${roleSheetHTML(spec, attackOf(job), '')}<small class="job-match">단계에 따라 B × 1.4 → 1.5 → 1.6 · 1.7 · 1.8</small></div></li>`;
+}
+
+function skillHTML(level, title, skill, {isAwakening = false, job = null} = {}) {
   const effectMeta = effects[skill.effect] || {label: skill.effect || '기술', short: '기술'};
-  const baseMp = skill.mpCost || 0;
-  const abilityMp = baseMp + skill.power + 1;
+  const spec = skill.combat ? roleSpec(skill.combat, levelTier[level] || 1) : null;
   const variants = [
     ['trait', '형질 운용', skill.trait, skill.traitMatch],
     ['ability', '이능 응용', skill.ability, skill.abilityMatch],
@@ -272,13 +289,12 @@ function skillHTML(level, title, skill, {isAwakening = false} = {}) {
             <span class="job-pill is-sub" title="이능 응용 보유">${jobGlyph('ability', 11)}이능</span>
           </div>
         </div>
-        <p class="job-skill-desc">${h(skill.text)}</p>
-        <div class="job-skill-effect" aria-label="기술 효과와 수치">
-          <span class="job-pill is-sub">${jobGlyph('ef-' + skill.effect, 11)}${h(effectMeta.label)}</span>
-          <span class="job-pill dossier-mono">${jobGlyph('power', 11)}위력 ${h(skill.power)}</span>
-          <span class="job-pill dossier-mono">${jobGlyph('mp', 11)}기본 ${h(baseMp)} MP</span>
-          <span class="job-pill is-sub dossier-mono">${jobGlyph('ability', 11)}이능 ${h(abilityMp)} MP</span>
+        <div class="job-skill-effect" aria-label="기술 분류">
+          ${spec ? `<span class="job-pill is-point">${h(roleHeading(spec))}</span>` : ''}
+          <span class="job-pill dossier-mono">${h(TIER_LABEL[levelTier[level]] || '')}</span>
+          <span class="job-pill is-sub">${jobGlyph('ef-' + skill.effect, 11)}현장 · ${h(effectMeta.label)}</span>
         </div>
+        ${spec ? roleSheetHTML(spec, attackOf(job), fieldText(skill.effect, skill.power)) : `<p class="job-skill-desc">${h(skill.text)}</p>`}
         <details class="job-variants">
           <summary>
             <span class="job-var-chev" aria-hidden="true">▸</span>
@@ -302,12 +318,14 @@ function detailHTML(jobs, job, branch, options = {}) {
   const jobIndex = jobs.indexOf(job);
   const jobCode = jobIndex >= 0 ? 'JOB-' + String(jobIndex + 1).padStart(2, '0') : 'JOB';
   const branches = job.branches.map(item =>
-    `<li><a href="${jobLink(job, item)}"${branch === item ? ' aria-current="page"' : ''}>${jobEmblemHTML(item.id, 16)}<span>${h(item.name)}</span></a></li>`
+    `<li><a href="${jobLink(job, item)}"${branch === item ? ' aria-current="page"' : ''}>${jobEmblemHTML(item.id, 16)}<span>${h(item.name)}</span>${item.skill?.combat ? roleTag(item) : ''}</a></li>`
   ).join('');
+  const current0 = branch || job;
   const entries = branch
-    ? [skillHTML(30, branch.name, branch.skill),
-        ...branch.awakenings.map((skill, i) => skillHTML(awakeningLevels[i], branch.titles[i], skill, {isAwakening: true}))]
-    : [skillHTML(15, job.name, job.skill)];
+    ? [skillHTML(30, branch.name, branch.skill, {job}),
+        ...branch.awakenings.map((skill, i) => skillHTML(awakeningLevels[i], branch.titles[i], skill, {isAwakening: true, job}))]
+    : [skillHTML(15, job.name, job.skill, {job})];
+  if (current0.skill?.combat?.role === 'healer') entries.unshift(healerGuardHTML(job, branch ? 2 : 1));
   return `<nav class="job-crumb" aria-label="직업 목차"><a href="#jobs">전체 직업</a>
       ${branch ? `<span aria-hidden="true">/</span><a href="${jobLink(job)}">${h(job.name)}</a>` : ''}
       <span aria-hidden="true">/</span><span aria-current="page">${h(current.name)}</span></nav>

@@ -446,3 +446,9 @@ body::after { background-image:url(./assets/d3/noise-k.png); opacity:.28; mix-bl
 .job-match { color:var(--d3-t3); }
 .job-branch-tree a, .job-tree a { border-color:var(--d3-ls); background:none; color:var(--d3-t1); }
 .job-branch-tree a[aria-current="page"], .job-tree a[aria-current="page"] { border-color:var(--d3-em); color:var(--d3-em); background:rgba(255,110,32,.08); }
+
+/* 직업 기술 역할군 설명 (분류 · 계산식 · 효과 · 비용 · 현장) */
+.job-role-sheet dt { color:var(--d3-t3); font-weight:500; }
+.job-role-sheet dd { color:var(--d3-t2); }
+.job-role-sheet dd small { color:var(--d3-t3); }
+.job-skill.is-guard .job-tl-card { border-left:2px solid #8FBF9A; background:linear-gradient(90deg,rgba(143,191,154,.07),transparent 60%); }
