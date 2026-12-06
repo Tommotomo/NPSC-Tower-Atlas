@@ -1,6 +1,6 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {themeButton} from './ui/theme.js';
-import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=f5696a7bd11e';
+import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=fd76d0c5f500';
 import {jobEmblemHTML, jobGlyph} from './atlas-job-icons.js?v=92ae2f317346';
 
 const MODE_KEY = 'npsc.atlas.layout-mode:v2';
@@ -9,7 +9,7 @@ const FONT_KEY = 'npsc.atlas.font-size:v1';
 const ROSTER_VIEW_KEY = 'npsc.atlas.roster-view:v1';
 
 const WIDTH_OPTIONS = [
-  {id: 'full', label: '전체', short: 'FULL', maxWidth: 'none'},
+  {id: 'full', label: '전체', short: '전체', maxWidth: 'none'},
   {id: 'wide', label: '넓음 1600px', short: '1600', maxWidth: '1600px'},
   {id: 'normal', label: '보통 1400px', short: '1400', maxWidth: '1400px'},
   {id: 'narrow', label: '좁게 1200px', short: '1200', maxWidth: '1200px'},
@@ -75,6 +75,8 @@ let focusReading = false;
 let currentRoute = {part: 'home', id: ''};
 let jobs, jobRequest, jobError = false;
 let jobQuery = '';
+const JOB_VIEW_KEY = 'npsc.atlas.job-view:v1';
+let jobView = (() => { try { return localStorage.getItem(JOB_VIEW_KEY) === 'tree' ? 'tree' : 'role'; } catch { return 'role'; } })();
 
 let atlasMode = root.dataset.atlasMode === 'console' ? 'console' : 'reader';
 let layoutWidth = WIDTH_OPTIONS.some(w => w.id === root.dataset.layoutWidth)
@@ -186,7 +188,7 @@ function fontPickerHTML() {
     `<option value="${size}"${size === fontSize ? ' selected' : ''}>${size}px</option>`
   ).join('');
   return `<label class="stage-font-picker" title="본문 글자 크기">
-    <span class="dossier-mono stage-font-k">FONT</span>
+    <span class="dossier-mono stage-font-k">글자</span>
     <select class="stage-font-select dossier-mono" data-atlas-font aria-label="본문 글자 크기">${opts}</select>
   </label>`;
 }
@@ -212,7 +214,7 @@ function personImage(person, attrs = '', {cutout = false} = {}) {
 }
 
 function portraitCaption(person) {
-  return person.canon === false ? '비공식 랜덤 NPC · 공용 실루엣' : 'NPSC CANON PORTRAIT';
+  return person.canon === false ? '비공식 인물 · 공용 실루엣' : 'NPSC 원전 초상';
 }
 
 function paragraphs(lines) {
@@ -227,7 +229,7 @@ function groupDisclosure(name, open = false) {
   const group = castContext.groups[name];
   if (!group) return '';
   return `<details class="dossier-disclosure"${open ? ' open' : ''}>
-    <summary class="dossier-disclosure-summary"><span class="dossier-mono disc-tag">FACTION</span><strong>${h(name)} · ${h(group.title)}</strong></summary>
+    <summary class="dossier-disclosure-summary"><span class="dossier-mono disc-tag">소속</span><strong>${h(name)} · ${h(group.title)}</strong></summary>
     <div class="dossier-disclosure-body">${paragraphs(group.paragraphs)}</div>
   </details>`;
 }
@@ -235,7 +237,7 @@ function groupDisclosure(name, open = false) {
 function unattributedDisclosure(note) {
   if (!note) return '';
   return `<details class="dossier-disclosure">
-    <summary class="dossier-disclosure-summary"><span class="dossier-mono disc-tag">ARCHIVE</span><strong>귀속 미정 원문</strong></summary>
+    <summary class="dossier-disclosure-summary"><span class="dossier-mono disc-tag">원문</span><strong>귀속 미정 원문</strong></summary>
     <div class="dossier-disclosure-body">
       <p class="source-context">${h(note.note)}</p>
       <h4>행동 양식</h4>${paragraphs(note.behavior)}
@@ -300,7 +302,7 @@ function cityRouteStrip(currentId = '') {
     const tier = CITY_TIERS[city.id] || {code: '--', zone: ''};
     return `<a class="tier-node${city.id === currentId ? ' is-current' : ''}" href="${url('cities', city.id)}"${city.id === currentId ? ' aria-current="page"' : ''}>
       <span class="tier-diamond" aria-hidden="true"></span>
-      <span class="tier-copy"><span class="dossier-mono tier-code">${h(tier.code)} // ${h(tier.zone)}</span><strong>${h(city.name)}</strong></span>
+      <span class="tier-copy"><span class="dossier-mono tier-code">${h(tier.code)} · ${h(tier.zone)}</span><strong>${h(city.name)}</strong></span>
     </a>`;
   }).join('')}</nav>`;
 }
@@ -316,7 +318,7 @@ function cityCard(city) {
     <div class="sector-card-body">
       <div class="sector-card-head">
         <h3>${h(city.name)}</h3>
-        <span class="dossier-mono sector-meta">${visitors} NPC · ${city.sections.length} SEC</span>
+        <span class="dossier-mono sector-meta">인물 ${visitors} · ${city.sections.length}장</span>
       </div>
       <p>${h(city.lead)}</p>
     </div>
@@ -335,7 +337,7 @@ function personCard(person, {compact = false, cutout = false} = {}) {
       <div class="op-card-sub dossier-mono">${h(person.group)}</div>
       <div class="op-card-head">
         <h3>${h(person.name)}</h3>
-        ${relCount ? `<span class="op-rel-pill dossier-mono">REL ${relCount}</span>` : ''}
+        ${relCount ? `<span class="op-rel-pill dossier-mono">인연 ${relCount}</span>` : ''}
       </div>
       <p>${h(person.role)}</p>
       ${person.progression ? `<small class="job-level">${progressionLine(person)}</small>` : ''}
@@ -346,7 +348,7 @@ function personCard(person, {compact = false, cutout = false} = {}) {
 function personTable(list) {
   if (!list.length) return '<p class="empty-box">일치하는 인물이 없습니다. 다른 이름이나 키워드로 검색해 보세요.</p>';
   return `<div class="dossier-table-wrap"><table class="dossier-table">
-    <thead><tr><th class="dossier-mono">CODE</th><th>인물</th><th>성별</th><th>소속</th><th>직무</th><th>레벨·전직</th><th>개요</th><th class="dossier-mono">REL</th></tr></thead>
+    <thead><tr><th class="dossier-mono">번호</th><th>인물</th><th>성별</th><th>소속</th><th>직무</th><th>레벨·전직</th><th>개요</th><th class="dossier-mono">인연</th></tr></thead>
     <tbody>${list.map(person => {
       const code = codeByName.get(person.name);
       return `<tr data-href="${url('people', person.name)}">
@@ -428,7 +430,7 @@ function richProse(text) {
   for (const line of String(text).split(/\n+/u)) {
     if (line.startsWith('· ')) { list.push(line.slice(2)); continue; }
     flush();
-    if (line.startsWith('> ')) out.push(`<p class="prose-tip"><span class="dossier-mono prose-tip-k">TIP</span><span>${richInline(line.slice(2))}</span></p>`);
+    if (line.startsWith('> ')) out.push(`<p class="prose-tip"><span class="dossier-mono prose-tip-k">요령</span><span>${richInline(line.slice(2))}</span></p>`);
     else out.push(`<p>${richInline(line)}</p>`);
   }
   flush();
@@ -448,7 +450,7 @@ function adjacentNav(part, list, currentItem, labelKey = 'title', idKey = 'id') 
   const itemLink = (item, tag, arrow) => item
     ? `<a class="adj-link" href="${url(part, item[idKey])}"><span class="dossier-mono adj-k">${arrow} ${tag}</span><strong>${h(item[labelKey] || item.name)}</strong></a>`
     : '<span class="adj-empty"></span>';
-  return `<nav class="adjacent-bar" aria-label="앞뒤 항목">${itemLink(prev, 'PREV', '←')}${itemLink(next, 'NEXT', '→')}</nav>`;
+  return `<nav class="adjacent-bar" aria-label="앞뒤 항목">${itemLink(prev, '이전', '←')}${itemLink(next, '다음', '→')}</nav>`;
 }
 
 function originalWorldSection(person) {
@@ -478,7 +480,7 @@ function relationSection(person) {
   if (!person.relationships?.length) return '';
   return `<section class="dossier-chapter" id="sec-relations">
     <header class="chapter-head">
-      <span class="dossier-mono chapter-num">REL</span>
+      <span class="dossier-mono chapter-num">인연</span>
       <h2>${h(castContext.relationshipTitle)}</h2>
     </header>
     <p class="chapter-note">${h(castContext.relationshipIntro)}</p>
@@ -490,7 +492,7 @@ function relationSection(person) {
             <span class="mini-avatar">${target ? personImage(target, 'decoding="async"') : ''}</span>
             <span><strong>${h(rel.name)}</strong><small class="dossier-mono">${h(target ? codeByName.get(target.name) + ' · ' + target.role : '인물')}</small></span>
           </a>
-          <span class="dossier-mono relation-jump">OPEN ↗</span>
+          <span class="dossier-mono relation-jump">열기 ↗</span>
         </header>
         <p class="relation-note">${h(rel.note)}</p>
         <div class="chapter-prose">${paragraphs(rel.paragraphs)}</div>
@@ -689,12 +691,12 @@ function consoleRightIntel(part, id) {
         <div class="intel-scroll">
           <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"', {cutout: true})}<figcaption class="dossier-mono">${h(portraitCaption(person))} · ${h(code)}</figcaption></figure>
           <dl class="intel-kv">
-            <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
+            <div><dt class="dossier-mono">이름</dt><dd><strong>${h(person.name)}</strong></dd></div>
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
-            <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
-            <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
-            <div><dt class="dossier-mono">HOMETOWN</dt><dd>${personHometown(person)}</dd></div>
-            <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
+            <div><dt class="dossier-mono">소속</dt><dd>${h(person.group)}</dd></div>
+            <div><dt class="dossier-mono">하는 일</dt><dd>${h(person.role)}</dd></div>
+            <div><dt class="dossier-mono">고향</dt><dd>${personHometown(person)}</dd></div>
+            <div><dt class="dossier-mono">머무는 곳</dt><dd>${personCityChips(person.name)}</dd></div>
           </dl>
           ${p.speech?.length ? `<div class="intel-block"><div class="intel-block-label dossier-mono">VOICE SAMPLES (${p.speech.length})</div>${p.voice ? paragraphs([p.voice]) : ''}${dialogueQuotes(p.speech)}</div>` : ''}
           ${person.relationships?.length ? `<div class="intel-block"><div class="intel-block-label dossier-mono">LINKED PERSONNEL (${person.relationships.length})</div>
@@ -793,7 +795,7 @@ function consoleStageBody(part, id) {
       <section class="dossier-hero is-console">
         ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
         <div class="hero-overlay">
-          <span class="hero-kicker dossier-mono">[ ↘ 00F // ${h(city.kind)} ]</span>
+          <span class="hero-kicker dossier-mono">00층 · ${h(city.kind)}</span>
           <h1>탑 아래, <em>${h(city.name)}</em></h1>
           <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. ${lore.cities.length}개 도시와 ${cast.length}명의 기록이 이곳에서 이어진다.</p>
           <div class="hero-actions">
@@ -834,7 +836,7 @@ function consoleStageBody(part, id) {
       <section class="dossier-hero is-city-console">
         ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
         <div class="hero-overlay">
-          <span class="hero-kicker dossier-mono">[ ↘ ${h(tier.code)} // ${h(city.kind)} ]</span>
+          <span class="hero-kicker dossier-mono">${h(tier.code)} · ${h(city.kind)}</span>
           <h1>${h(city.name)}</h1>
         </div>
       </section>
@@ -849,7 +851,7 @@ function consoleStageBody(part, id) {
       return `<p class="standfirst-bar">${h(DESCRIPTIONS[part])}</p>
         <div class="chapter-tile-grid">${records.map((r, idx) => `
           <a class="chapter-card" href="${url(part, r.id)}">
-            <div class="chapter-card-top dossier-mono"><span>${h(CATEGORY_META[part].code)} · ${String(idx + 1).padStart(2, '0')}</span><span>${r.sections.length} SEC</span></div>
+            <div class="chapter-card-top dossier-mono"><span>${String(idx + 1).padStart(2, '0')}</span><span>${r.sections.length}장</span></div>
             <h3>${h(r.title)}</h3>
             <p>${h(r.lead)}</p>
             <span class="inline-link dossier-mono">문서 열기 →</span>
@@ -871,8 +873,8 @@ function consoleStageBody(part, id) {
       return `<div class="roster-bar">
           <p class="roster-lead">${h(DESCRIPTIONS.people)}</p>
           <div class="view-switch" role="group" aria-label="명부 보기 형식">
-            <button type="button" class="view-btn dossier-mono" data-roster-view="cards" aria-pressed="${rosterView === 'cards'}">CARDS</button>
-            <button type="button" class="view-btn dossier-mono" data-roster-view="table" aria-pressed="${rosterView === 'table'}">TABLE</button>
+            <button type="button" class="view-btn dossier-mono" data-roster-view="cards" aria-pressed="${rosterView === 'cards'}">카드</button>
+            <button type="button" class="view-btn dossier-mono" data-roster-view="table" aria-pressed="${rosterView === 'table'}">표</button>
           </div>
         </div>
         <div id="roster-group-box">${groupDisclosure(filter, Boolean(filter))}</div>
@@ -886,7 +888,7 @@ function consoleStageBody(part, id) {
     const backgroundLines = profileBackground(person);
     const backgroundTitle = p.brief ? '배역 기록' : '배경';
     return `<div class="op-dossier-head">
-        <div class="op-dossier-kicker dossier-mono">${h(code)} // ${h(person.group)}</div>
+        <div class="op-dossier-kicker dossier-mono">${h(code)} · ${h(person.group)}</div>
         <h1>${h(person.name)}</h1>
         <p class="op-dossier-role">${h(p.title || person.role)}</p>
         ${backgroundLines.includes(person.summary) ? '' : `<p class="standfirst-bar">${h(person.summary)}</p>`}
@@ -936,7 +938,7 @@ function readerHome() {
     <section class="dossier-hero is-reader">
       ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
       <div class="hero-overlay">
-        <span class="hero-kicker dossier-mono">[ ↘ 00F // ${h(city.kind)} ]</span>
+        <span class="hero-kicker dossier-mono">00층 · ${h(city.kind)}</span>
         <h1>탑 아래, <em>${h(city.name)}</em></h1>
         <p>탑문을 받치는 성벽 아래, 겨울밀을 말리는 성시. ${lore.cities.length}개 도시와 ${cast.length}명의 인물 기록을 한곳에 모았다.</p>
         <div class="hero-actions">
@@ -947,7 +949,7 @@ function readerHome() {
     </section>
     ${cityRouteStrip()}
     <section class="brief-callout is-reader">
-      <div><span class="dossier-mono callout-k">01 WLD // 세계관</span><h2>${h(opening.title)}</h2></div>
+      <div><span class="dossier-mono callout-k">세계관</span><h2>${h(opening.title)}</h2></div>
       <div><p>${h(opening.lead)}</p><a class="inline-link dossier-mono" href="${url('world', opening.id)}">탑의 세계 읽기 →</a></div>
     </section>
     <section class="deck-block">
@@ -971,8 +973,8 @@ function readerPeopleRoster() {
   return `<div class="reader-wrap">
     <header class="reader-page-head dossier-panel">
       <div class="panel-head hatch-strip">
-        <span class="dossier-mono">[ ↘ 05 NPC // 인물 명부 ]</span>
-        <span class="dossier-mono panel-count" id="rail-count">${list.length} / ${cast.length} NPCS</span>
+        <span class="dossier-mono">인물 명부</span>
+        <span class="dossier-mono panel-count" id="rail-count">${list.length} / ${cast.length}명</span>
       </div>
       <div class="reader-roster-toolbar">
         <label class="rail-search">${icon('search')}<span class="sr-only">이름·소속·직업·대사 검색</span>
@@ -982,8 +984,8 @@ function readerPeopleRoster() {
           ${['', ...groups].map(g => `<button type="button" class="filter-chip" data-group="${h(g)}" aria-pressed="${g === filter}">${h(g || '전체')}</button>`).join('')}
         </div>
         <div class="view-switch" role="group" aria-label="명부 보기 형식">
-          <button type="button" class="view-btn dossier-mono" data-roster-view="cards" aria-pressed="${rosterView === 'cards'}">CARDS</button>
-          <button type="button" class="view-btn dossier-mono" data-roster-view="table" aria-pressed="${rosterView === 'table'}">TABLE</button>
+          <button type="button" class="view-btn dossier-mono" data-roster-view="cards" aria-pressed="${rosterView === 'cards'}">카드</button>
+          <button type="button" class="view-btn dossier-mono" data-roster-view="table" aria-pressed="${rosterView === 'table'}">표</button>
         </div>
       </div>
     </header>
@@ -1002,31 +1004,31 @@ function readerPersonDetail(person) {
     <div class="reader-two-col is-profile">
       <aside class="reader-sticky-card dossier-panel" aria-label="인물 요약 파일">
         <header class="panel-head hatch-strip">
-          <span class="dossier-mono">[ ↘ ${h(code)} // ${h(person.group)} ]</span>
+          <span class="dossier-mono">${h(code)} · ${h(person.group)}</span>
           <a class="inline-link dossier-mono" href="#people">목록</a>
         </header>
         <div class="sticky-card-scroll">
           <figure class="intel-portrait">${personImage(person, 'fetchpriority="high"', {cutout: true})}<figcaption class="dossier-mono">${h(portraitCaption(person))}</figcaption></figure>
           <dl class="intel-kv">
-            <div><dt class="dossier-mono">NAME</dt><dd><strong>${h(person.name)}</strong></dd></div>
+            <div><dt class="dossier-mono">이름</dt><dd><strong>${h(person.name)}</strong></dd></div>
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
-            <div><dt class="dossier-mono">GROUP</dt><dd>${h(person.group)}</dd></div>
-            <div><dt class="dossier-mono">ROLE</dt><dd>${h(person.role)}</dd></div>
-            <div><dt class="dossier-mono">HOMETOWN</dt><dd>${personHometown(person)}</dd></div>
-            <div><dt class="dossier-mono">SECTORS</dt><dd>${personCityChips(person.name)}</dd></div>
-            <div><dt class="dossier-mono">LINKS</dt><dd class="dossier-mono">${person.relationships?.length || 0}명</dd></div>
+            <div><dt class="dossier-mono">소속</dt><dd>${h(person.group)}</dd></div>
+            <div><dt class="dossier-mono">하는 일</dt><dd>${h(person.role)}</dd></div>
+            <div><dt class="dossier-mono">고향</dt><dd>${personHometown(person)}</dd></div>
+            <div><dt class="dossier-mono">머무는 곳</dt><dd>${personCityChips(person.name)}</dd></div>
+            <div><dt class="dossier-mono">인연</dt><dd class="dossier-mono">${person.relationships?.length || 0}명</dd></div>
           </dl>
           <div class="sticky-card-foot">${adjacentNav('people', cast, person, 'name', 'name')}</div>
         </div>
       </aside>
       <article class="reader-article dossier-panel">
         <header class="panel-head hatch-strip stage-head">
-          <h2 class="dossier-mono stage-code-title">[ ↘ DOSSIER // ${h(person.name)} ]</h2>
+          <h2 class="dossier-mono stage-code-title">인물 기록 · ${h(person.name)}</h2>
           <div class="stage-head-tools">${fontPickerHTML()}</div>
         </header>
         <div class="reader-article-body">
           <div class="op-dossier-head">
-            <div class="op-dossier-kicker dossier-mono">${h(code)} // ${h(person.group)}</div>
+            <div class="op-dossier-kicker dossier-mono">${h(code)} · ${h(person.group)}</div>
             <h1>${h(person.name)}</h1>
             <p class="op-dossier-role">${h(p.title || person.role)}</p>
             ${backgroundLines.includes(person.summary) ? '' : `<p class="standfirst-bar">${h(person.summary)}</p>`}
@@ -1051,30 +1053,30 @@ function readerCityDetail(city) {
   return `<div class="reader-wrap">
     <div class="reader-two-col is-article">
       <aside class="reader-sticky-toc dossier-panel" aria-label="도시 목차 및 인물">
-        <header class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ 02 CTY // SECTORS ]</span></header>
+        <header class="panel-head hatch-strip"><span class="dossier-mono">도시</span></header>
         <div class="toc-inner">
           <nav class="rail-doc-list" aria-label="${lore.cities.length}개 도시">${lore.cities.map(c =>
             `<a class="rail-doc-link${c.id === city.id ? ' is-active' : ''}" href="${url('cities', c.id)}"><span class="dossier-mono">${h(CITY_TIERS[c.id].code)}</span> ${h(c.name)}</a>`
           ).join('')}</nav>
-          <div class="rail-section-label dossier-mono">SECTIONS</div>
+          <div class="rail-section-label dossier-mono">이 문서의 장</div>
           <div class="rail-anchors">${city.sections.map((s, idx) =>
             `<a class="rail-anchor" data-scroll-target="section-${idx}" href="#section-${idx}"><span class="dossier-mono">${String(idx + 1).padStart(2, '0')}</span><span>${h(s.title)}</span></a>`
           ).join('')}</div>
-          <div class="rail-section-label dossier-mono">ACTIVE PERSONNEL (${(cityRoutes[city.id] || []).length})</div>
+          <div class="rail-section-label dossier-mono">머무는 인물 (${(cityRoutes[city.id] || []).length})</div>
           ${cityResidentsChips(city.id)}
-          ${cityNativesChips(city.id) ? `<div class="rail-section-label dossier-mono">NATIVES (${cast.filter(p => p.hometown?.place === city.id).length})</div>
+          ${cityNativesChips(city.id) ? `<div class="rail-section-label dossier-mono">이곳 출신 (${cast.filter(p => p.hometown?.place === city.id).length})</div>
           ${cityNativesChips(city.id)}` : ''}
         </div>
       </aside>
       <article class="reader-article dossier-panel">
         <header class="panel-head hatch-strip stage-head">
-          <h2 class="dossier-mono stage-code-title">[ ↘ ${h(tier.code)} // ${h(city.name)} ]</h2>
+          <h2 class="dossier-mono stage-code-title">${h(tier.code)} · ${h(city.name)}</h2>
           <div class="stage-head-tools">${fontPickerHTML()}</div>
         </header>
         <section class="dossier-hero is-city-reader">
           ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
           <div class="hero-overlay">
-            <span class="hero-kicker dossier-mono">[ ↘ ${h(tier.code)} // ${h(city.kind)} ]</span>
+            <span class="hero-kicker dossier-mono">${h(tier.code)} · ${h(city.kind)}</span>
             <h1>${h(city.name)}</h1>
           </div>
         </section>
@@ -1094,12 +1096,12 @@ function readerLorePage(part, id) {
   if (!id) {
     return `<div class="reader-wrap">
       <header class="reader-page-head dossier-panel">
-        <div class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ ${h(CATEGORY_META[part].code)} // ${h(CATEGORY_META[part].label)} ]</span><span class="dossier-mono panel-count">${records.length} DOCS</span></div>
+        <div class="panel-head hatch-strip"><span class="dossier-mono">${h(CATEGORY_META[part].label)}</span><span class="dossier-mono panel-count">문서 ${records.length}</span></div>
         <div class="reader-page-copy"><h1>${h({world: '탑의 세계', society: '탑의 사회', systems: '등반 시스템', events: '종루 소식'}[part])}</h1><p>${h(DESCRIPTIONS[part])}</p></div>
       </header>
       <div class="chapter-tile-grid is-reader">${records.map((r, idx) => `
         <a class="chapter-card" href="${url(part, r.id)}">
-          <div class="chapter-card-top dossier-mono"><span>${h(CATEGORY_META[part].code)} · ${String(idx + 1).padStart(2, '0')}</span><span>${r.sections.length} SEC</span></div>
+          <div class="chapter-card-top dossier-mono"><span>${String(idx + 1).padStart(2, '0')}</span><span>${r.sections.length}장</span></div>
           <h3>${h(r.title)}</h3>
           <p>${h(r.lead)}</p>
           <span class="inline-link dossier-mono">읽기 →</span>
@@ -1111,12 +1113,12 @@ function readerLorePage(part, id) {
   return `<div class="reader-wrap">
     <div class="reader-two-col is-article">
       <aside class="reader-sticky-toc dossier-panel" aria-label="${h(CATEGORY_META[part].label)} 목차">
-        <header class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ ${h(CATEGORY_META[part].code)} // INDEX ]</span></header>
+        <header class="panel-head hatch-strip"><span class="dossier-mono">${h(CATEGORY_META[part].label)} 목차</span></header>
         <div class="toc-inner">
           <nav class="rail-doc-list">${records.map(r =>
             `<a class="rail-doc-link${r.id === id ? ' is-active' : ''}" href="${url(part, r.id)}">${h(r.title)}</a>`
           ).join('')}</nav>
-          <div class="rail-section-label dossier-mono">SECTIONS</div>
+          <div class="rail-section-label dossier-mono">이 문서의 장</div>
           <div class="rail-anchors">${record.sections.map((s, idx) =>
             `<a class="rail-anchor" data-scroll-target="section-${idx}" href="#section-${idx}"><span class="dossier-mono">${String(idx + 1).padStart(2, '0')}</span><span>${h(s.title)}</span></a>`
           ).join('')}</div>
@@ -1124,7 +1126,7 @@ function readerLorePage(part, id) {
       </aside>
       <article class="reader-article dossier-panel">
         <header class="panel-head hatch-strip stage-head">
-          <h2 class="dossier-mono stage-code-title">[ ↘ ${h(CATEGORY_META[part].code)} // ${h(record.title)} ]</h2>
+          <h2 class="dossier-mono stage-code-title">${h(CATEGORY_META[part].label)} · ${h(record.title)}</h2>
           <div class="stage-head-tools">${fontPickerHTML()}</div>
         </header>
         <div class="reader-article-body">
@@ -1147,7 +1149,7 @@ function renderReaderLayout(part, id) {
     if (!id) {
       return `<div class="reader-wrap">
         <header class="reader-page-head dossier-panel">
-          <div class="panel-head hatch-strip"><span class="dossier-mono">[ ↘ 02 CTY // 주요 도시 ]</span><span class="dossier-mono panel-count">${String(lore.cities.length).padStart(2, '0')} SECTORS</span></div>
+          <div class="panel-head hatch-strip"><span class="dossier-mono">주요 도시</span><span class="dossier-mono panel-count">도시 ${lore.cities.length}</span></div>
           <div class="reader-page-copy"><h1>주요 도시</h1><p>${h(DESCRIPTIONS.cities)}</p></div>
         </header>
         ${cityRouteStrip()}
@@ -1434,7 +1436,7 @@ function route(focus = false) {
 }
 
 function jobsView(id) {
-  if (jobs) return jobPageHTML(jobs, id, jobQuery, {portraits: portraitByName});
+  if (jobs) return jobPageHTML(jobs, id, jobQuery, {portraits: portraitByName, view: jobView});
   return jobError
     ? '<div class="empty-box"><p>직업 기록을 불러오지 못했습니다.</p><button type="button" class="filter-chip" data-retry-jobs>다시 불러오기</button></div>'
     : '<p class="loading" role="status">직업 기록을 불러오는 중…</p>';
@@ -1503,6 +1505,18 @@ document.addEventListener('click', event => {
     return;
   }
 
+  const jobViewBtn = event.target.closest('button[data-job-view]');
+  if (jobViewBtn && jobs) {
+    jobView = jobViewBtn.dataset.jobView === 'tree' ? 'tree' : 'role';
+    try { localStorage.setItem(JOB_VIEW_KEY, jobView); } catch {}
+    main.querySelectorAll('button[data-job-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.jobView === jobView)));
+    const title = document.getElementById('job-list-title');
+    if (title) title.textContent = jobView === 'tree' ? '전직 트리' : '역할별 전문직';
+    document.getElementById('job-results').innerHTML = jobResultsHTML(jobs, jobQuery, {portraits: portraitByName, view: jobView});
+    refreshAllScrollbars();
+    return;
+  }
+
   const anchor = event.target.closest('a[data-scroll-target]');
   if (anchor) {
     const target = document.getElementById(anchor.dataset.scrollTarget);
@@ -1530,7 +1544,7 @@ document.addEventListener('click', event => {
 document.addEventListener('input', event => {
   if (event.target.matches?.('[data-job-search]') && jobs) {
     jobQuery = event.target.value;
-    document.getElementById('job-results').innerHTML = jobResultsHTML(jobs, jobQuery, {portraits: portraitByName});
+    document.getElementById('job-results').innerHTML = jobResultsHTML(jobs, jobQuery, {portraits: portraitByName, view: jobView});
     refreshAllScrollbars();
   }
   if (event.target.matches?.('[data-atlas-search]')) {

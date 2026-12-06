@@ -1,0 +1,448 @@
+/* =============================================================================
+   탑의 도시록 — 리뉴얼 결 (게임 「D-3」 결과 같은 디자인 언어)
+   먹갈색 바탕 · 주황 포인트 · 을유1945 명조 제목 · Playfair 이탤릭 숫자 · 뜯긴 종이 · 노이즈
+   atlas.css 뒤에 불러 덮는다. 색 변수부터 바꾸고, 모양이 다른 곳만 따로 고친다.
+   ============================================================================= */
+@font-face { font-family:"Eulyoo1945"; src:url("https://cdn.jsdelivr.net/npm/@noonnu/eulyoo1945-regular@0.0.1/Eulyoo1945-Regular.woff") format("woff"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Eulyoo1945"; src:url("https://cdn.jsdelivr.net/npm/@noonnu/eulyoo1945-semibold@0.0.1/Eulyoo1945-SemiBold.woff") format("woff"); font-weight:600; font-display:swap; }
+
+:root, html[data-theme="day"] {
+  --d3-em:#FF6E20; --d3-em-ink:#C2500F; --d3-rust:#96400A;
+  --d3-t1:#EFE6D6; --d3-t2:#C9BBA5; --d3-t3:#A69782;
+  --d3-ln:#6A5847; --d3-ls:#3A2E25; --d3-pp:#E9DFC8; --d3-ink:#241C17; --d3-ink2:#4C4032; --d3-ink3:#54483A;
+  --d3-disp:"Eulyoo1945","Noto Serif KR","Gowun Batang",serif;
+  --d3-num:"Playfair Display","Eulyoo1945","Noto Serif KR",serif;
+  --d3-ui:"Paperlogy","페이퍼로지","Pretendard","Malgun Gothic",sans-serif;
+
+  --bg-canvas:#15100E;
+  --bg-header:transparent;
+  --bg-panel:rgba(27,21,18,.55);
+  --bg-elevated:rgba(36,28,23,.72);
+  --bg-input:rgba(18,14,11,.7);
+  --border-hair:#3A2E25;
+  --border-strong:#6A5847;
+  --ink-primary:#EFE6D6;
+  --ink-secondary:#C9BBA5;
+  --ink-muted:#A69782;
+  --point:#FF6E20;
+  --point-soft:rgba(255,110,32,.12);
+  --point-border:rgba(255,110,32,.6);
+  --point-text:#FF8A48;
+  /* 예전 결의 강철 하늘색은 쓰지 않는다. 보조색은 밝은 모래빛. */
+  --sub:#D8B98C;
+  --sub-soft:rgba(216,185,140,.10);
+  --sub-border:rgba(216,185,140,.38);
+  --sub-ink:#1B1512;
+  --dot-color:transparent;
+  --hatch-color:rgba(239,230,214,.05);
+  --scroll-thumb-idle:rgba(239,230,214,.18);
+  --scroll-thumb-active:rgba(239,230,214,.36);
+  --scroll-thumb-hover:rgba(239,230,214,.5);
+  --scroll-thumb-drag:rgba(255,110,32,.8);
+  --header-h:72px;
+  --atlas-font:var(--d3-ui);
+  color-scheme:dark;
+}
+
+/* ---------------------------------------------------------------- 바탕: 먹갈색, 왼쪽 아래 주황 빛, 구김, 결 두 겹 */
+html, body {
+  background-color:#15100E;
+  /* 바탕은 윗줄과 같은 먹갈색 한 가지. 왼쪽 아래 주황 빛만 남긴다. */
+  background-image:radial-gradient(1100px 760px at 6% 104%, rgba(255,110,32,.22), rgba(255,110,32,.05) 46%, transparent 70%);
+  background-size:auto;
+  background-attachment:fixed;
+  color:var(--d3-t1);
+  font-family:var(--d3-ui);
+}
+/* 바탕은 html 한 곳에만 둔다. body에도 깔면 그 위에 구김 층이 묻힌다. */
+body { background:none !important; }
+body::before, body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:200; background-size:256px 256px; }
+body::before { background-image:url(./assets/d3/noise-w.png); opacity:.07; mix-blend-mode:screen; }
+body::after { background-image:url(./assets/d3/noise-k.png); opacity:.28; mix-blend-mode:multiply; }
+
+/* 구김 층은 루트 바탕과 섞여야 하므로 .atlas-app에 쌓임 맥락을 만들지 않는다. */
+.atlas-app { position:relative; }
+::selection { background:rgba(255,110,32,.35); color:#fff; }
+
+/* 공통: 작은 대문자 꼬리표(dossier-mono)는 영문 기계 글꼴 대신 본문 글꼴로, 11px 아래로 내려가지 않게 */
+.dossier-mono { font-family:var(--d3-ui) !important; letter-spacing:0 !important; }
+
+/* ---------------------------------------------------------------- 윗줄 */
+.mast { height:var(--header-h); min-height:var(--header-h); background:rgba(21,16,14,.94); border-bottom:1px solid var(--d3-ls); backdrop-filter:blur(6px); }
+.mast-inner { padding:0 40px; gap:24px; }
+.dossier-emblem { content:url(./assets/d3/mark.png); width:32px; height:32px; }
+.brand { gap:12px; }
+.brand-copy { gap:4px; }
+.brand-row { gap:0; }
+.wordmark { display:none; }
+.brand-title { font-family:var(--d3-disp); font-weight:600; font-size:19px; letter-spacing:0; color:var(--d3-t1); }
+.brand-title { font-size:0; }
+.brand-title::after { content:"탑의 도시록"; font-size:19px; }
+.brand-sub { font-family:"Playfair Display",var(--d3-num) !important; font-style:italic; font-weight:500; font-size:12.5px; letter-spacing:0 !important; color:var(--d3-t3); text-transform:none; }
+.brand-sub { font-size:0; }
+.brand-sub::after { content:"Atlas of the Tower"; font-size:12.5px; }
+.top-divider { height:28px; background:var(--d3-ls); }
+.split-tag { border:0; max-width:240px; font-size:12px; }
+.split-tag-k { display:none; }
+.split-tag-v { padding:0; background:none; color:var(--d3-t2); font-weight:500; }
+.split-tag-v::before { content:"◆"; color:var(--d3-em); font-size:10px; margin-right:8px; vertical-align:1px; }
+
+.dossier-top-nav { gap:26px; height:var(--header-h); align-items:stretch; }
+.dossier-top-nav a { position:relative; height:auto; padding:0; gap:7px; border:0; background:none; color:var(--d3-t3); font-size:14px; font-weight:500; transition:color .28s ease; }
+.dossier-top-nav .nav-code { font-family:"Playfair Display",var(--d3-num) !important; font-style:italic; font-weight:500; font-size:19px; color:var(--d3-ln); transition:color .28s ease; }
+.dossier-top-nav a:hover { color:var(--d3-t1); border:0; }
+.dossier-top-nav a:hover .nav-code { color:var(--d3-t3); }
+.dossier-top-nav a[aria-current="page"], .dossier-top-nav a[aria-current="location"] { background:none; border:0; color:var(--d3-t1); font-weight:600; }
+.dossier-top-nav a[aria-current] .nav-code { color:var(--d3-em); }
+.dossier-top-nav a[aria-current]::after { content:""; position:absolute; left:0; right:0; bottom:16px; height:2px; background:var(--d3-em); }
+.dossier-top-nav a[aria-current]::before { content:""; position:absolute; left:50%; bottom:12px; width:8px; height:8px; margin-left:-4px; background:var(--d3-em); transform:rotate(45deg); }
+
+.top-actions { gap:8px; }
+.top-width-picker, .topbutton { height:32px; border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); color:var(--d3-t1); transition:color .28s ease, border-color .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
+.top-picker-k { color:var(--d3-t3); font-size:11px; font-weight:500; }
+.top-mini-select { font-size:12px; font-weight:500; color:var(--d3-t1); font-family:var(--d3-ui) !important; }
+.top-mini-select option { background:#1B1512; color:var(--d3-t1); }
+.topbutton { padding:0 12px; font-size:12px; font-weight:500; }
+.topbutton:hover, .top-width-picker:hover { border-color:var(--d3-em); color:var(--d3-em); translate:0 -2px; }
+.top-play-btn { border-color:var(--d3-em); background:var(--d3-em); color:#1B1512; font-weight:600; }
+.top-play-btn:hover { background:var(--d3-em); color:#1B1512; filter:brightness(1.08); }
+/* 리뉴얼 결은 어두운 결 하나다. 낮·밤 전환은 쓰지 않는다. */
+.theme-toggle { display:none !important; }
+
+/* ---------------------------------------------------------------- 본문 틀 */
+.reader-wrap { gap:44px; padding-top:40px; padding-bottom:64px; }
+
+/* 영웅 그림: 뜯긴 종이 액자 없이, 아래로 녹아드는 풍경 + 큰 명조 제목 */
+.dossier-hero { border:0; background:#120E0B; }
+.dossier-hero.is-reader { min-height:420px; }
+.dossier-hero::after { background:linear-gradient(90deg,rgba(18,14,11,.92) 0%,rgba(18,14,11,.55) 42%,rgba(18,14,11,0) 75%), linear-gradient(0deg,rgba(21,16,14,1) 0%,rgba(21,16,14,0) 45%) !important; }
+.hero-overlay { gap:14px; padding:0 56px 48px; max-width:760px; }
+.hero-kicker { color:var(--d3-t2); font-size:12.5px; font-weight:500; }
+.hero-overlay h1 { font-family:var(--d3-disp); font-weight:600; font-size:64px; line-height:1.12; letter-spacing:0; color:var(--d3-t1); }
+.hero-overlay h1 em { color:var(--d3-em); font-style:normal; }
+.hero-overlay p { font-size:15px; line-height:1.75; color:var(--d3-t2); max-width:560px; }
+.hero-actions { gap:10px; margin-top:6px; }
+.cta-btn { height:40px; padding:0 18px; font-size:13px; font-weight:500; border:1px solid var(--d3-ln); transition:color .28s ease, border-color .28s ease, translate .32s cubic-bezier(.2,.8,.2,1), filter .28s ease; }
+.cta-btn.primary { background:var(--d3-em); border-color:var(--d3-em); color:#1B1512; font-weight:600; }
+.cta-btn.secondary { background:rgba(18,14,11,.6); border-color:var(--d3-ln); color:var(--d3-t1); }
+.cta-btn:hover { translate:0 -2px; }
+.cta-btn.secondary:hover { border-color:var(--d3-em); color:var(--d3-em); }
+
+/* 층 따라 도시: 마름모 눈금 */
+.tier-strip { border:0; border-top:1px solid var(--d3-ls); border-bottom:1px solid var(--d3-ls); background:none; }
+.tier-node { border:0; border-right:1px solid var(--d3-ls); background:none; transition:background-color .28s ease; }
+.tier-node:hover { background:rgba(255,110,32,.06); }
+.tier-node.is-current { background:rgba(255,110,32,.1); box-shadow:inset 0 -2px 0 var(--d3-em); }
+.tier-diamond { border-color:var(--d3-ln); }
+.tier-code { color:var(--d3-t3); font-size:11px; font-weight:500; }
+.tier-node strong { font-family:var(--d3-disp); font-weight:600; font-size:15px; color:var(--d3-t1); }
+
+/* 요약 띠 */
+.brief-callout { border:0; border-top:1px solid var(--d3-ls); border-bottom:1px solid var(--d3-ls); background:none; padding:28px 0; }
+.callout-k { color:var(--d3-t3); font-size:12px; font-weight:500; }
+.brief-callout h2 { font-family:var(--d3-disp); font-weight:600; font-size:28px; color:var(--d3-t1); }
+.brief-callout p { font-size:14.5px; line-height:1.8; color:var(--d3-t2); }
+
+/* 묶음 머리: 명조 제목 + 이탤릭 영문 꼬리 + 오른쪽 링크 */
+.deck-head { border:0; border-bottom:1px solid var(--d3-ls); padding:0 0 12px; align-items:baseline; }
+.deck-head h2 { font-family:var(--d3-disp); font-weight:600; font-size:24px; color:var(--d3-t1); }
+.inline-link { font-size:12.5px; font-weight:500; color:var(--d3-t2); border-bottom:1px solid var(--d3-ln); padding-bottom:1px; transition:color .28s ease, border-color .28s ease; }
+.inline-link:hover { color:var(--d3-em); border-color:var(--d3-em); text-decoration:none; }
+
+/* 도시 카드: 테두리 상자 대신 그림 + 아래 글. 그림 위 꼬리표는 먹색 쪽지 */
+.sector-card { border:0; background:none; transition:translate .32s cubic-bezier(.2,.8,.2,1); }
+.sector-card:hover { border:0; translate:0 -3px; }
+.sector-card-art { background:#120E0B; }
+.sector-card-art img { transition:transform .6s cubic-bezier(.2,.8,.2,1), filter .4s ease; filter:saturate(.92); }
+.sector-card:hover .sector-card-art img { transform:scale(1.04); filter:saturate(1); }
+.sector-badge { background:#1B1512; color:var(--d3-t1); border:0; font-size:11px; font-weight:500; padding:4px 8px; }
+.sector-card-body { padding:14px 0 4px; gap:6px; border-bottom:1px solid var(--d3-ls); }
+.sector-card-head h3 { font-family:var(--d3-disp); font-weight:600; font-size:19px; color:var(--d3-t1); transition:color .28s ease; }
+.sector-card:hover .sector-card-head h3 { color:var(--d3-em); }
+.sector-meta { color:var(--d3-t3); font-size:11.5px; font-weight:500; }
+.sector-card-body p { font-size:13px; line-height:1.7; color:var(--d3-t2); }
+
+/* 꼬리말 */
+.atlas-footer { border-top:1px solid var(--d3-ls); background:none; }
+.foot-brand { color:var(--d3-t2); font-size:12px; }
+.game-link { color:var(--d3-em); font-size:12px; }
+
+/* ================================================================ 첫 장 다듬기 */
+.dossier-hero.is-reader { min-height:460px; margin:0 calc(50% - 50vw); max-width:none; width:auto; }
+.reader-wrap>.dossier-hero.is-reader:first-child { margin-top:-40px; }
+.dossier-hero .hero-bg { opacity:.9; object-position:center 40%; -webkit-mask:linear-gradient(180deg,#000 55%,transparent); mask:linear-gradient(180deg,#000 55%,transparent); }
+.dossier-hero.is-reader .hero-overlay { padding-left:max(56px, calc(50vw - var(--layout-max-width,1400px)/2 + 12px)); }
+
+/* 층 따라 도시: 칸 테두리 없이 네 줄. 마름모 · 층 표시 · 명조 이름 */
+.tier-strip { gap:0 32px; padding:6px 0; }
+.tier-node { border-right:0 !important; padding:10px 6px; gap:12px; border-bottom:1px solid rgba(58,46,37,.6); }
+.tier-diamond { width:8px; height:8px; border:1px solid var(--d3-ln); transition:background-color .28s ease, border-color .28s ease; }
+.tier-node:hover .tier-diamond { background:var(--d3-em); border-color:var(--d3-em); }
+.tier-node:hover strong { color:var(--d3-em); }
+.tier-node strong { transition:color .28s ease; }
+
+/* 「사람이 사는 탑」: 종이 띠 한 장. 종이(배경·그림자)는 뒤 가짜 요소에만 둔다 */
+.brief-callout.is-reader { position:relative; isolation:isolate; border:0; padding:38px 56px 40px; margin:8px 24px; color:var(--d3-ink); grid-template-columns:minmax(220px,.6fr) minmax(0,1.4fr); gap:32px; }
+.brief-callout.is-reader::before { content:""; position:absolute; inset:0; z-index:-1; background:url(./assets/d3/strip.webp) center/100% 100%; filter:drop-shadow(0 14px 24px rgba(0,0,0,.55)); }
+.brief-callout.is-reader { transform:rotate(-.6deg); }
+.brief-callout.is-reader .callout-k { color:var(--d3-em-ink); }
+.brief-callout.is-reader h2 { color:var(--d3-ink); font-size:30px; }
+.brief-callout.is-reader p { color:var(--d3-ink2); font-size:14.5px; }
+.brief-callout.is-reader .inline-link { color:var(--d3-ink2); border-color:#A0927A; }
+.brief-callout.is-reader .inline-link:hover { color:var(--d3-rust); border-color:var(--d3-rust); }
+
+/* 인물 카드: 초상 위에 이름이 얹히는 액자. 글자는 그림 아래쪽 어둠 위에 */
+.op-card { position:relative; border:1px solid var(--d3-ls); background:#1B1512; transition:border-color .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
+.op-card:hover { border-color:var(--d3-em); transform:none; translate:0 -3px; }
+.op-card-art { aspect-ratio:4/4.6; background:#241C17; }
+.op-card-art img { transition:transform .6s cubic-bezier(.2,.8,.2,1); }
+.op-card:hover .op-card-art img { transform:scale(1.04); }
+.op-card-art::after { content:""; position:absolute; inset:45% 0 0 0; background:linear-gradient(180deg,transparent,rgba(18,14,11,.95)); pointer-events:none; }
+.op-card-code { left:8px; top:8px; padding:2px 7px; border:0; background:rgba(27,21,18,.85); color:var(--d3-t2); font-size:11px; font-weight:500; }
+.op-card-body { position:absolute; left:0; right:0; bottom:0; z-index:2; padding:12px 12px 12px; gap:3px; }
+.op-card-sub { font-size:11px; font-weight:500; color:var(--d3-t3); }
+.op-card-head h3 { font-family:var(--d3-disp); font-weight:600; font-size:20px; color:var(--d3-t1); transition:color .28s ease; }
+.op-card:hover .op-card-head h3 { color:var(--d3-em); }
+.op-rel-pill { font-size:11px; font-weight:500; color:var(--d3-t3); }
+.op-card-body p { font-size:12px; color:var(--d3-t2); }
+.op-card .job-level { font-size:12px; color:var(--d3-em); font-weight:500; }
+
+/* 문서 목록(사회 · 시스템 등): 양피지 한 장 위의 줄 */
+.split-tables { gap:40px; }
+.dossier-list { position:relative; border:30px solid transparent; border-image:url(./assets/d3/sheet-soft.webp) 9% 9% 8% 9% fill / 30px stretch; filter:drop-shadow(0 18px 30px rgba(0,0,0,.5)); background:none; padding:0 6px; }
+.dossier-row { display:grid; grid-template-columns:36px minmax(0,auto) minmax(0,1fr) 20px; align-items:baseline; gap:14px; padding:12px 4px; border:0; border-bottom:1px solid #CBBFA6; background:none; color:var(--d3-ink); transition:color .28s ease, padding .32s cubic-bezier(.2,.8,.2,1); }
+.dossier-row:last-child { border-bottom:0; }
+.dossier-row:hover { background:none; padding-left:10px; }
+.dossier-row .row-code { font-family:"Playfair Display",var(--d3-num) !important; font-style:italic; font-size:17px; font-weight:500; color:#A0927A; }
+.dossier-row strong { font-family:var(--d3-disp); font-weight:600; font-size:16px; color:var(--d3-ink); white-space:nowrap; transition:color .28s ease; }
+.dossier-row:hover strong, .dossier-row:hover .row-code, .dossier-row:hover .row-arrow { color:var(--d3-rust); }
+.dossier-row .row-lead { font-size:12.5px; color:var(--d3-ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dossier-row .row-arrow { color:#A0927A; font-size:13px; }
+
+/* ================================================================ 목록 · 상세 공통 */
+/* 상자(패널)는 테두리 상자 대신 얇은 줄로 나눈 면. 빗금 머리띠는 쓰지 않는다. */
+.dossier-panel { background:none; border:0; box-shadow:none; }
+.hatch-strip { background-image:none !important; }
+.panel-head { min-height:0; height:auto; padding:0 0 10px; border:0; border-bottom:1px solid var(--d3-ls); background:none; }
+.panel-head>span:first-child, .panel-head .dossier-mono { font-size:12px; font-weight:500; color:var(--d3-t3); }
+.panel-head>span:first-child::before { content:"✦"; color:var(--d3-em); font-size:11px; margin-right:8px; }
+.panel-count { font-family:"Playfair Display",var(--d3-num) !important; font-style:italic; font-size:14px !important; color:var(--d3-t2) !important; }
+
+/* 쪽 머리: 큰 명조 제목 */
+.reader-page-head { border-top:0; padding-top:12px; }
+.reader-page-copy { padding:18px 0 6px; gap:10px; }
+.reader-page-copy h1 { font-family:var(--d3-disp); font-weight:600; font-size:46px; line-height:1.15; letter-spacing:0; color:var(--d3-t1); }
+.reader-page-copy p { font-size:14.5px; line-height:1.75; color:var(--d3-t2); max-width:720px; }
+
+/* 문서 칸(세계 · 사회 · 시스템 · 소식): 윗줄 하나 · 이탤릭 번호 · 명조 제목 */
+.chapter-tile-grid { gap:28px 32px; }
+.chapter-card { border:0; border-top:1px solid var(--d3-ln); background:none; padding:16px 0 18px; gap:10px; transition:border-color .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
+.chapter-card:hover { border-color:var(--d3-em); border-top-color:var(--d3-em); translate:0 -3px; }
+.chapter-card-top { color:var(--d3-t3); font-size:12px; font-weight:500; align-items:baseline; }
+.chapter-card-top>span:first-child { font-family:"Playfair Display",var(--d3-num); font-style:italic; font-size:30px; line-height:1; color:var(--d3-ln); transition:color .28s ease; }
+.chapter-card:hover .chapter-card-top>span:first-child { color:var(--d3-em); }
+.chapter-card h3 { font-family:var(--d3-disp); font-weight:600; font-size:21px; line-height:1.35; color:var(--d3-t1); transition:color .28s ease; }
+.chapter-card:hover h3 { color:var(--d3-em); }
+.chapter-card p { font-size:13px; line-height:1.75; color:var(--d3-t2); }
+
+/* 왼쪽 목차 */
+.reader-sticky-toc { top:96px; }
+.toc-inner { padding:12px 0 0; gap:4px; }
+.rail-doc-link { position:relative; padding:8px 0 8px 16px; border:0; background:none !important; color:var(--d3-t3); font-size:13.5px; transition:color .28s ease, padding .32s cubic-bezier(.2,.8,.2,1); }
+.rail-doc-link::before { content:""; position:absolute; left:0; top:50%; width:6px; height:6px; margin-top:-3px; transform:rotate(45deg); border:1px solid var(--d3-ln); }
+.rail-doc-link:hover { color:var(--d3-t1); padding-left:20px; }
+.rail-doc-link.is-active { color:var(--d3-t1); font-weight:600; background:none; border:0; box-shadow:none; }
+.rail-doc-link.is-active::before { background:var(--d3-em); border-color:var(--d3-em); }
+.rail-section-label { margin-top:20px; padding-bottom:8px; border-bottom:1px solid var(--d3-ls); font-size:12px !important; font-weight:500; color:var(--d3-t3); }
+.rail-anchor { border:0; border-bottom:1px solid rgba(58,46,37,.6); background:none; padding:8px 0; gap:10px; color:var(--d3-t2); font-size:12.5px; transition:color .28s ease; }
+.rail-anchor .dossier-mono { font-family:"Playfair Display",var(--d3-num) !important; font-style:italic; font-size:14px; color:var(--d3-ln); }
+.rail-anchor:hover { color:var(--d3-em); background:none; }
+.rail-anchor:hover .dossier-mono { color:var(--d3-em); }
+
+/* 본문: 양피지 한 장(메인 장면 종이와 같은 결). 글자는 먹색 */
+.reader-article { position:relative; padding:0; }
+.reader-article>.stage-head { padding:0 0 12px; margin-bottom:22px; }
+.stage-code-title { font-size:12px !important; font-weight:500; color:var(--d3-t3); letter-spacing:0 !important; }
+.stage-font-picker { height:32px; border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); }
+.stage-font-k { color:var(--d3-t3); font-size:11px; font-weight:500; }
+.stage-font-select { color:var(--d3-t1); font-size:12px; font-weight:500; background:transparent; }
+.stage-font-select option { background:#1B1512; }
+.reader-article-body { position:relative; isolation:isolate; padding:46px 56px 52px; color:var(--d3-ink); }
+.reader-article-body::before { content:""; position:absolute; inset:-8px -12px -12px -5px; z-index:-1; border:30px solid transparent; border-image:url(./assets/d3/sheet-soft.webp) 9% 9% 8% 9% fill / 30px stretch; filter:drop-shadow(0 22px 34px rgba(0,0,0,.5)); pointer-events:none; }
+.doc-banner { border:0; background:none; }
+.reader-article-body .doc-banner { padding:0 0 18px; margin-bottom:10px; border-bottom:1px solid #CBBFA6; }
+.reader-article-body .doc-banner h1, .reader-article-body h1 { font-family:var(--d3-disp); font-weight:600; font-size:40px; line-height:1.2; color:var(--d3-ink); letter-spacing:0; }
+.standfirst-bar { margin-top:12px; border:0; border-left:2px solid var(--d3-em); background:none; padding:2px 0 2px 16px; font-family:var(--d3-disp); font-weight:600; font-size:17px; line-height:1.8; color:var(--d3-t2); }
+.reader-article-body .standfirst-bar { border-left-color:var(--d3-em-ink); color:var(--d3-ink2); }
+.dossier-chapter { padding-top:26px; border:0; }
+.chapter-head { border:0; padding:0 0 10px; gap:12px; align-items:baseline; }
+.chapter-num { border:0 !important; background:none !important; padding:0 !important; font-family:"Playfair Display",var(--d3-num) !important; font-style:italic; font-weight:500; font-size:24px !important; color:var(--d3-em-ink) !important; }
+.chapter-head h2 { font-family:var(--d3-disp); font-weight:600; font-size:22px; color:var(--d3-ink); letter-spacing:0; }
+.chapter-prose p { color:#33291F; line-height:1.95; }
+.chapter-prose .prose-kw { color:var(--d3-ink); box-shadow:inset 0 -.42em 0 rgba(255,110,32,.22); }
+.chapter-prose .prose-val { background:rgba(150,64,10,.08); border-color:rgba(150,64,10,.45); color:var(--d3-rust); }
+.chapter-prose .prose-list { border-left-color:var(--d3-em-ink); background:rgba(36,28,23,.05); }
+.chapter-prose .prose-list li, .chapter-prose .prose-list p { color:#33291F; }
+.chapter-prose .prose-tip { background:rgba(36,28,23,.92); border:0; color:var(--d3-t1); }
+.chapter-prose .prose-tip .prose-tip-k { background:var(--d3-em); color:#1B1512; font-weight:600; }
+.chapter-prose .prose-tip span { color:var(--d3-t1); }
+.prose-figure figcaption { color:var(--d3-ink3); }
+.reader-article-body .dossier-quote { border-left:2px solid #A0927A; background:none; color:var(--d3-ink2); font-family:var(--d3-disp); }
+.reader-article-body a:not(.adj-link) { color:var(--d3-rust); }
+.reader-article-body h3, .reader-article-body h4 { color:var(--d3-ink); }
+/* 앞뒤 문서 */
+.adjacent-bar { margin-top:34px; border-top:1px solid #CBBFA6; padding-top:14px; gap:12px; }
+.adj-link, .adj-empty { border:1px solid #B5A78E; background:none; color:var(--d3-ink); padding:12px 14px; transition:border-color .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
+.adj-link:hover { border-color:var(--d3-em-ink); translate:0 -2px; }
+.adj-k { color:var(--d3-ink3) !important; font-size:12px; }
+.adj-link strong { font-family:var(--d3-disp); font-weight:600; color:var(--d3-ink); }
+.adj-link:hover strong { color:var(--d3-rust); }
+.chapter-prose .prose-list { border:0; border-left:2px solid var(--d3-em-ink); background:none; padding:2px 0 2px 16px; }
+.chapter-prose .prose-tip .prose-kw { color:#fff; box-shadow:inset 0 -.42em 0 rgba(255,110,32,.4); }
+.chapter-prose .prose-tip .prose-val { color:#FFB27F; border-color:rgba(255,178,127,.5); background:none; }
+
+/* 인물 상세: 종이 위 머리말 · 인용 · 인연 카드 */
+.op-dossier-kicker { color:var(--d3-em-ink); font-size:12px !important; font-weight:500; }
+.op-dossier-head h1 { font-family:var(--d3-disp); font-weight:600; font-size:44px; color:var(--d3-ink); }
+.op-dossier-role { color:var(--d3-ink3); font-size:14px; font-weight:500; }
+.reader-article-body .chapter-note { color:var(--d3-ink3); }
+.reader-article-body .dossier-quote { border:0; border-left:2px solid #A0927A; background:rgba(36,28,23,.04); padding:10px 16px; }
+.reader-article-body .dossier-quote p { color:var(--d3-ink); font-family:var(--d3-disp); font-weight:600; font-size:15px; line-height:1.8; }
+.reader-article-body .relation-card { border:1px solid #B5A78E; background:rgba(36,28,23,.04); }
+.reader-article-body .relation-link strong { color:var(--d3-ink); font-family:var(--d3-disp); font-weight:600; font-size:15px; }
+.reader-article-body .relation-link small { color:var(--d3-ink3); font-size:11.5px; }
+.reader-article-body .relation-jump { color:var(--d3-rust); font-size:12px; font-weight:500; }
+.reader-article-body .relation-note { color:var(--d3-ink2); font-size:13px; font-weight:600; }
+.reader-article-body .relation-card p { color:#33291F; }
+.reader-article-body .mini-avatar { border-color:#B5A78E; }
+.reader-article-body .sector-chip, .reader-article-body .inline-tag { border-color:#B5A78E; color:var(--d3-ink2); background:none; }
+.reader-article-body .dossier-disclosure { border-color:#B5A78E; background:none; }
+.reader-article-body .dossier-disclosure-summary { color:var(--d3-ink); }
+.reader-article-body .disc-tag { background:var(--d3-ink); color:var(--d3-t1); }
+/* 앞뒤 단추가 종이 밖(왼쪽 인물 칸)에 있을 때는 어두운 바탕 색 */
+.reader-sticky-card .adjacent-bar { border-top-color:var(--d3-ls); }
+.reader-sticky-card .adj-link, .reader-sticky-card .adj-empty { border-color:var(--d3-ln); color:var(--d3-t1); }
+.reader-sticky-card .adj-k { color:var(--d3-t3) !important; }
+.reader-sticky-card .adj-link strong { color:var(--d3-t1); }
+.reader-sticky-card .adj-link:hover { border-color:var(--d3-em); }
+.reader-sticky-card .adj-link:hover strong { color:var(--d3-em); }
+/* 왼쪽 인물 칸 */
+.reader-sticky-card { top:96px; }
+.intel-portrait { border:1px solid var(--d3-ls); background:#1B1512; }
+.intel-portrait figcaption { color:var(--d3-t3); font-size:11px; }
+.intel-kv>div { border-bottom:1px solid rgba(58,46,37,.7); }
+.intel-kv dt { color:var(--d3-t3); font-size:12px !important; font-weight:500; }
+.intel-kv dd { color:var(--d3-t1); }
+.sector-chip, .inline-tag, .resident-chip { border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); color:var(--d3-t2); font-size:11.5px; font-weight:500; }
+.sector-chip:hover, .resident-chip:hover { border-color:var(--d3-em); color:var(--d3-em); }
+.hometown-note { color:var(--d3-t3); }
+/* 도시 상세: 본문 위 풍경 */
+.dossier-hero.is-city-reader { border:0; }
+.dossier-hero.is-city-reader .hero-overlay h1 { font-size:52px; }
+/* 인물 명부 */
+.rail-search, .reader-roster-toolbar input[type="search"], input.rail-search { height:36px; border:1px solid var(--d3-ln); background:rgba(18,14,11,.7); color:var(--d3-t1); font-size:13px; }
+.filter-chip { height:30px; border:1px solid var(--d3-ln); background:none; color:var(--d3-t2); font-size:12px; font-weight:500; transition:color .28s ease, border-color .28s ease; }
+.filter-chip:hover { border-color:var(--d3-t3); color:var(--d3-t1); }
+.filter-chip[aria-pressed="true"], .filter-chip.is-active { background:none; border-color:var(--d3-em); color:var(--d3-em); }
+.view-switch { border:1px solid var(--d3-ln); background:none; }
+.view-btn { height:30px; font-size:12px; font-weight:500; color:var(--d3-t3); }
+.view-btn[aria-pressed="true"] { background:var(--d3-em); color:#1B1512; }
+.dossier-disclosure { border:1px solid var(--d3-ls); background:none; }
+.dossier-disclosure-summary { color:var(--d3-t1); font-size:13px; }
+.disc-tag { background:#1B1512; color:var(--d3-t2); border:1px solid var(--d3-ln); font-size:11px; font-weight:500; padding:2px 7px; }
+/* 인물 표 */
+.dossier-table { border-color:var(--d3-ls); }
+.dossier-table th { background:none; color:var(--d3-t3); font-size:12px; font-weight:500; border-bottom:1px solid var(--d3-ln); }
+.dossier-table td { border-bottom:1px solid var(--d3-ls); color:var(--d3-t2); }
+.dossier-table tr:hover td { background:rgba(255,110,32,.06); }
+.dossier-table .cell-person strong { color:var(--d3-t1); font-family:var(--d3-disp); font-weight:600; }
+
+/* ================================================================ 직업 */
+.job-intro .reader-page-copy h1 { font-size:46px; }
+.job-novice-k { color:var(--d3-t3); font-size:12px; font-weight:500; }
+.job-pill { border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); color:var(--d3-t1); }
+.job-pill dt { color:var(--d3-t3); }
+.job-progression { border:0; border-top:1px solid var(--d3-ls); border-bottom:1px solid var(--d3-ls); background:none; }
+.job-progression summary { color:var(--d3-t2); font-size:13px; }
+.job-progression .job-level { color:var(--d3-em); }
+.job-directory-tools { display:flex; align-items:center; gap:16px; flex-wrap:wrap; border-bottom:1px solid var(--d3-ls); padding-bottom:12px; }
+.job-directory-tools h2 { font-family:var(--d3-disp); font-weight:600; font-size:26px; color:var(--d3-t1); margin:0; }
+.job-view-switch { margin-right:auto; }
+.job-count { color:var(--d3-t3); font-size:12px; font-weight:500; }
+
+/* 역할별 묶음 */
+.job-role-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:44px 40px; margin-top:12px; }
+.job-role-group { --role:#FF6E20; }
+.job-role-group.is-tank { --role:#D8B98C; }
+.job-role-group.is-dealer { --role:#FF6E20; }
+.job-role-group.is-healer { --role:#8FBF9A; }
+.job-role-group.is-support { --role:#B9A0E0; }
+.job-role-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:4px 16px; padding-bottom:12px; border-bottom:1px solid var(--d3-ln); }
+.job-role-head h3 { display:flex; align-items:baseline; gap:12px; margin:0; font-family:var(--d3-disp); font-weight:600; font-size:28px; color:var(--d3-t1); }
+.job-role-head h3 i { font-family:"Playfair Display",var(--d3-num); font-style:italic; font-weight:500; font-size:16px; color:var(--d3-t3); }
+.job-role-mark { width:11px; height:11px; transform:rotate(45deg) translateY(-3px); background:var(--role); flex:none; }
+.job-role-head p { grid-column:1; margin:0; font-size:13px; line-height:1.6; color:var(--d3-t2); }
+.job-role-count { grid-column:2; grid-row:1 / span 2; font-family:"Playfair Display",var(--d3-num); font-style:italic; font-weight:500; font-size:56px; line-height:.9; color:var(--role); }
+.job-role-list { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; }
+.job-role-card { display:grid; grid-template-columns:48px minmax(0,1fr); gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--d3-ls); color:var(--d3-t1); transition:padding .32s cubic-bezier(.2,.8,.2,1); }
+.job-role-card:hover { padding-left:6px; }
+.job-role-card .job-crest-box { width:48px; height:48px; display:grid; place-items:center; border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); color:var(--d3-t1); transition:border-color .28s ease, color .28s ease; }
+.job-role-card:hover .job-crest-box { border-color:var(--role); color:var(--role); }
+.job-role-copy { display:flex; flex-direction:column; min-width:0; gap:1px; }
+.job-role-copy small { font-size:11.5px; color:var(--d3-t3); }
+.job-role-copy strong { font-family:var(--d3-disp); font-weight:600; font-size:17px; color:var(--d3-t1); transition:color .28s ease; }
+.job-role-card:hover strong { color:var(--role); }
+.job-role-arms { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--d3-t2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.job-role-arms em { font-style:normal; color:var(--d3-t3); }
+.job-role-tag { margin-left:auto; padding:1px 6px; border:1px solid currentColor; font-size:11px; font-weight:500; line-height:1.5; white-space:nowrap; }
+.job-role-tag.is-tank { color:#D8B98C; } .job-role-tag.is-dealer { color:#FF8A48; } .job-role-tag.is-healer { color:#8FBF9A; } .job-role-tag.is-support { color:#B9A0E0; }
+
+/* 계보별 카드 */
+.jobs-grid { gap:28px 24px; }
+.job-card { border:0; border-top:1px solid var(--d3-ln); background:none; }
+.job-card-bar { background:none; border:0; padding:10px 0 0; color:var(--d3-t3); font-size:12px; font-weight:500; }
+.job-card-inner { padding:10px 0 0; }
+.job-card-head h3 a { font-family:var(--d3-disp); font-weight:600; font-size:22px; color:var(--d3-t1); }
+.job-card-head h3 a:hover { color:var(--d3-em); }
+.job-crest-box { border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); color:var(--d3-t1); }
+.job-card-intro { color:var(--d3-t2); font-size:13px; line-height:1.7; }
+.job-card-foot { border-top:1px solid var(--d3-ls); }
+.job-foot-label { color:var(--d3-t3); font-size:12px; font-weight:500; }
+.job-paths a { display:flex; align-items:center; gap:6px; border:1px solid var(--d3-ls); background:none; color:var(--d3-t1); padding:6px 8px; transition:border-color .28s ease; }
+.job-paths a:hover { border-color:var(--d3-em); }
+.job-mentor-chip { border:1px solid var(--d3-ls); background:none; color:var(--d3-t2); }
+
+/* 직업 상세(어두운 면) */
+.job-crumb { color:var(--d3-t3); font-size:12.5px; }
+.job-crumb a { color:var(--d3-t2); border-bottom:1px solid var(--d3-ln); }
+.job-crumb a:hover { color:var(--d3-em); border-color:var(--d3-em); }
+.job-hero-title-row { align-items:center; gap:12px; }
+.job-hero-title-row h1 { font-family:var(--d3-disp); font-weight:600; font-size:44px; color:var(--d3-t1); }
+.job-split-tag { border:0; }
+.job-split-k { background:var(--d3-em); color:#1B1512; font-weight:600; }
+.job-split-v { background:none; border:1px solid var(--d3-ln); color:var(--d3-t2); }
+.job-crest-box.is-hero { border-color:var(--d3-em); color:var(--d3-em); }
+.job-hero-title-row .job-role-tag { margin-left:0; font-size:12px; padding:2px 8px; }
+.job-spec-matrix { border:0; border-top:1px solid var(--d3-ls); gap:0; background:none; }
+.job-spec-cell { border:0; border-bottom:1px solid var(--d3-ls); background:none; }
+.job-spec-ico { border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); }
+.job-spec-ico.is-point { border-color:var(--d3-em); }
+.job-spec-copy dt { color:var(--d3-t3); font-size:12px !important; font-weight:500; }
+.job-spec-copy dd strong { color:var(--d3-t1); font-family:var(--d3-disp); font-weight:600; font-size:17px; }
+.job-spec-copy dd small { color:var(--d3-t3); }
+.job-tl-box { border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); color:var(--d3-t1); }
+.job-tl-lv { color:var(--d3-t2); font-size:12px; }
+.job-tl-card { border:0; border-bottom:1px solid var(--d3-ls); background:none; }
+.job-skill.is-awakening .job-tl-card { border-left:2px solid var(--d3-em); background:linear-gradient(90deg,rgba(255,110,32,.07),transparent 60%); }
+.job-skill-head h3 { font-family:var(--d3-disp); font-weight:600; font-size:19px; color:var(--d3-t1); }
+.job-rank { color:var(--d3-em); font-size:12px; font-weight:500; }
+.job-skill-desc { color:var(--d3-t2); line-height:1.75; }
+.job-pill.is-point { border-color:var(--d3-em); color:var(--d3-em); }
+.job-pill.is-sub { border-color:var(--d3-ln); color:var(--d3-t2); }
+.job-variants summary { color:var(--d3-t2); }
+.job-variant-card { border:1px solid var(--d3-ls); background:rgba(27,21,18,.45); }
+.job-variant-card dt { color:var(--d3-t1); }
+.job-variant-card dd p { color:var(--d3-t2); }
+.job-match { color:var(--d3-t3); }
+.job-branch-tree a, .job-tree a { border-color:var(--d3-ls); background:none; color:var(--d3-t1); }
+.job-branch-tree a[aria-current="page"], .job-tree a[aria-current="page"] { border-color:var(--d3-em); color:var(--d3-em); background:rgba(255,110,32,.08); }

@@ -2,6 +2,7 @@ import {escapeHTML as h, icon} from './ui/shared.js';
 import {jobEmblemHTML, jobGlyph, pixelIconHTML, resolveJobWeaponIcon} from './atlas-job-icons.js?v=92ae2f317346';
 
 const awakeningLevels = [50, 75, 100];
+const STAT_KO = {STR: '근력', DEX: '민첩', INT: '지능', VIT: '체력', WIS: '지혜', LUK: '행운'};
 const effects = {
   insight: {label: '현장 관찰', short: '관찰'},
   guard: {label: '판정 준비와 HP 회복', short: '방호'},
@@ -9,6 +10,25 @@ const effects = {
   focus: {label: '탐사 마무리와 판정 준비', short: '집중'},
   rally: {label: '판정 준비와 MP 회복', short: '집결'},
 };
+// 전투에서 맡는 역할. 도시록에서만 쓰는 분류라 게임으로 넘기는 jobs.json에는 넣지 않는다.
+// 전문직(레벨 30)마다 하나씩 정한다. 기본직은 갈래가 여러 역할로 나뉠 수 있다.
+export const JOB_ROLES = [
+  {id: 'tank', label: '탱커', en: 'Tank', text: '앞에 서서 적의 공격을 받아내고 일행이 설 자리를 지킨다.'},
+  {id: 'dealer', label: '딜러', en: 'Damage', text: '틈을 만들어 적을 쓰러뜨린다. 근접 · 원거리 · 마법으로 나뉜다.'},
+  {id: 'healer', label: '힐러', en: 'Healer', text: '다친 동료의 체력을 되찾고 쓰러지지 않게 버틴다.'},
+  {id: 'support', label: '보조', en: 'Support', text: '정찰 · 강화 · 결계 · 보급으로 싸움의 판을 바꾼다.'},
+];
+const BRANCH_ROLE = {
+  paladin: 'tank', darkknight: 'tank', grappler: 'tank', spellbreaker: 'tank',
+  spellblade: 'dealer', duelist: 'dealer', destroyer: 'dealer', ranger: 'dealer', sniper: 'dealer',
+  assassin: 'dealer', tracker: 'dealer', frostmage: 'dealer', runescribe: 'dealer', astrologer: 'dealer',
+  healer: 'healer', monk: 'healer', chronomancer: 'healer', apothecary: 'healer', cook: 'healer',
+  'standard-bearer': 'support', windcaller: 'support', puppeteer: 'support', smith: 'support', explorer: 'support',
+  warder: 'support', transmuter: 'support', bard: 'support', sage: 'support', summoner: 'support', quartermaster: 'support',
+};
+export const branchRole = branch => JOB_ROLES.find(role => role.id === BRANCH_ROLE[branch?.id]) || JOB_ROLES[3];
+const roleTag = branch => { const role = branchRole(branch); return `<span class="job-role-tag is-${role.id}">${h(role.label)}</span>`; };
+
 const jobLink = (job, branch) => '#jobs/' + [job.id, branch?.id].filter(Boolean).map(encodeURIComponent).join('/');
 const personLink = name => '#people/' + encodeURIComponent(name);
 const searchText = value => String(value).normalize('NFKC').toLocaleLowerCase('ko').replace(/\s/gu, '');
@@ -70,28 +90,28 @@ function specMatrixHTML(job, current, portraits) {
     <div class="job-spec-cell is-main">
       <div class="job-spec-ico is-point">${pixelIconHTML(mainIcon, 32)}</div>
       <div class="job-spec-copy">
-        <dt class="dossier-mono">MAIN // 주무기 · XP +5</dt>
+        <dt class="dossier-mono">주무기 · 경험치 +5</dt>
         <dd><strong>${h(current.weapon)}</strong><small>관찰·해결 주 단서나 조우 완료 시 경험치 +5</small></dd>
       </div>
     </div>
     <div class="job-spec-cell is-side">
       <div class="job-spec-ico is-sub">${pixelIconHTML(sideIcon, 32)}</div>
       <div class="job-spec-copy">
-        <dt class="dossier-mono">SIDE // 보조무기 · MP·대기 -1</dt>
+        <dt class="dossier-mono">보조무기 · 마나 · 대기 −1</dt>
         <dd><strong>${h(current.sidearm)}</strong><small>유료 기술 MP·각성기 대기 -1 (최소 1 MP)</small></dd>
       </div>
     </div>
     <div class="job-spec-cell">
       <div class="job-spec-ico">${jobGlyph('stat', 18)}</div>
       <div class="job-spec-copy">
-        <dt class="dossier-mono">TRAINING // 주 능력치 수련</dt>
+        <dt class="dossier-mono">주 능력치 수련</dt>
         <dd>${statText}</dd>
       </div>
     </div>
     <div class="job-spec-cell">
       <div class="job-spec-ico">${jobGlyph('pin', 18)}</div>
       <div class="job-spec-copy">
-        <dt class="dossier-mono">MENTOR // 수련 참고 인물</dt>
+        <dt class="dossier-mono">수련 참고 인물</dt>
         <dd>${mentorChip || '<span class="job-mentor-none">현장 독학 (지정 참고 인물 없음)</span>'}</dd>
       </div>
     </div>
@@ -117,9 +137,39 @@ function jobSearchResults(jobs, query) {
   });
 }
 
+// 역할별 보기: 전문직을 탱커 · 딜러 · 힐러 · 보조로 묶는다. 검색어가 있으면 맞는 갈래만 남긴다.
+function roleResultsHTML(matches) {
+  const sections = JOB_ROLES.map(role => {
+    const rows = matches.flatMap(({job, branches}) => branches.filter(branch => branchRole(branch).id === role.id).map(branch => ({job, branch})));
+    if (!rows.length) return '';
+    return `<section class="job-role-group is-${role.id}" aria-labelledby="job-role-${role.id}">
+      <header class="job-role-head">
+        <h3 id="job-role-${role.id}"><span class="job-role-mark" aria-hidden="true"></span>${h(role.label)}<i>${h(role.en)}</i></h3>
+        <p>${h(role.text)}</p>
+        <span class="job-role-count">${rows.length}</span>
+      </header>
+      <ul class="job-role-list">${rows.map(({job, branch}) => `
+        <li><a class="job-role-card" href="${jobLink(job, branch)}">
+          <span class="job-crest-box is-card">${jobEmblemHTML(branch.id, 28)}</span>
+          <span class="job-role-copy">
+            <small>${h(job.name)} ›</small>
+            <strong>${h(branch.name)}</strong>
+            <span class="job-role-arms">${pixelIconHTML(resolveJobWeaponIcon(branch.weapon), 16)}${h(branch.weapon)}<em>·</em>${h(branch.sidearm)}</span>
+          </span>
+        </a></li>`).join('')}</ul>
+    </section>`;
+  }).join('');
+  return `<div class="job-role-groups">${sections}</div>`;
+}
+
 export function jobResultsHTML(jobs, query, options = {}) {
-  const {portraits = null} = options;
+  const {portraits = null, view = 'role'} = options;
   const matches = jobSearchResults(jobs, query);
+  if (view === 'role') {
+    const count = matches.reduce((sum, match) => sum + match.branches.length, 0);
+    return `<p class="job-count dossier-mono" role="status">전문직 ${count}</p>
+      ${matches.length ? roleResultsHTML(matches) : '<p class="empty-box">일치하는 직업이 없습니다. 다른 직업명이나 무기, 기술을 입력해 주세요.</p>'}`;
+  }
   const count = matches.reduce((sum, match) => sum + match.branches.length, 0);
   return `<p class="job-count dossier-mono" role="status">기본직 ${matches.length} · 전문직 ${count}</p>
     ${matches.length ? `<div class="jobs-grid">${matches.map(({job, branches, index}) => {
@@ -128,8 +178,8 @@ export function jobResultsHTML(jobs, query, options = {}) {
       const mentor = mentorLinkHTML(job.training, portraits, {compact: true});
       return `<article class="job-card">
         <div class="job-card-bar hatch-strip dossier-mono">
-          <span class="job-card-code">${h(code)}${stat ? ' // ' + h(stat) : ''}</span>
-          <span class="job-card-branches">${job.branches.length} PATHS</span>
+          <span class="job-card-code">${h(String(index + 1).padStart(2, '0'))}${stat ? ' · ' + h(STAT_KO[stat] || stat) : ''}</span>
+          <span class="job-card-branches">갈래 ${job.branches.length}</span>
         </div>
         <div class="job-card-inner">
           <header class="job-card-head">
@@ -144,11 +194,11 @@ export function jobResultsHTML(jobs, query, options = {}) {
           <p class="job-card-intro">${h(job.intro)}</p>
           <footer class="job-card-foot">
             <div class="job-card-foot-head">
-              <span class="job-foot-label dossier-mono">LV.30 전문직 분기</span>
+              <span class="job-foot-label dossier-mono">레벨 30 전문직</span>
               ${mentor}
             </div>
             <ul class="job-paths" aria-label="${h(job.name)}의 전문직">${branches.map(branch =>
-              `<li><a href="${jobLink(job, branch)}">${jobEmblemHTML(branch.id, 16)}<span>${h(branch.name)}</span></a></li>`
+              `<li><a href="${jobLink(job, branch)}">${jobEmblemHTML(branch.id, 16)}<span>${h(branch.name)}</span>${roleTag(branch)}</a></li>`
             ).join('')}</ul>
           </footer>
         </div>
@@ -162,8 +212,8 @@ function indexHTML(jobs, query, options = {}) {
   const clubIco = pixelIconHTML(resolveJobWeaponIcon('곤봉'), 16);
   return `<section class="job-intro dossier-panel">
       <div class="panel-head hatch-strip">
-        <span class="dossier-mono">[ ↘ 06 JOB // 전직 계보 ]</span>
-        <span class="dossier-mono panel-count">${jobs.length} BASE · ${totalBranches} BRANCHES</span>
+        <span class="dossier-mono">전직 계보</span>
+        <span class="dossier-mono panel-count">기본직 ${jobs.length} · 전문직 ${totalBranches}</span>
       </div>
       <div class="reader-page-copy job-intro-head">
         <div class="job-intro-copy">
@@ -184,7 +234,11 @@ function indexHTML(jobs, query, options = {}) {
       </details>
     </section>
     <section class="job-directory" aria-labelledby="job-list-title">
-      <header class="job-directory-tools"><h2 id="job-list-title">전직 트리</h2>
+      <header class="job-directory-tools"><h2 id="job-list-title">${options.view === 'tree' ? '전직 트리' : '역할별 전문직'}</h2>
+        <div class="view-switch job-view-switch" role="group" aria-label="직업 보기 방식">
+          <button type="button" class="view-btn" data-job-view="role" aria-pressed="${options.view !== 'tree'}">역할별</button>
+          <button type="button" class="view-btn" data-job-view="tree" aria-pressed="${options.view === 'tree'}">계보별</button>
+        </div>
         <label class="rail-search">${icon('search')}<span class="sr-only">직업·무기·기술·형질·이능 검색</span>
           <input type="search" data-job-search placeholder="직업·무기·기술·형질·이능 검색" autocomplete="off" value="${h(query)}">
         </label>
@@ -260,8 +314,8 @@ function detailHTML(jobs, job, branch, options = {}) {
     <div class="job-record">
       <article class="job-document dossier-panel">
         <div class="panel-head hatch-strip">
-          <span class="dossier-mono">[ ↘ ${h(jobCode)} // LV.${branch ? '30 전문직' : '15 기본직'} ]</span>
-          <span class="dossier-mono panel-count">${branch ? '3 AWAKENINGS' : job.branches.length + ' BRANCHES'}</span>
+          <span class="dossier-mono">${branch ? '레벨 30 전문직' : '레벨 15 기본직'}</span>
+          <span class="dossier-mono panel-count">${branch ? '각성 3' : '갈래 ' + job.branches.length}</span>
         </div>
         <div class="job-document-body">
           <header class="doc-banner job-hero-banner">
@@ -271,9 +325,10 @@ function detailHTML(jobs, job, branch, options = {}) {
             <div class="job-hero-copy">
               <div class="job-hero-title-row">
                 <span class="job-split-tag dossier-mono">
-                  <span class="job-split-k">LV.${branch ? 30 : 15}</span>
+                  <span class="job-split-k">Lv.${branch ? 30 : 15}</span>
                   <span class="job-split-v">${branch ? h(job.name) + ' 계열' : '기본직'}</span>
                 </span>
+                ${branch ? roleTag(branch) : ''}
                 <h1>${h(current.name)}</h1>
               </div>
               <p class="standfirst-bar">${h(branch ? branch.action : job.intro)}</p>

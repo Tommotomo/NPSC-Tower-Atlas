@@ -20,7 +20,8 @@
     const queryMode = params.get('mode') || params.get('proposal');
     const mappedQuery = queryMode === 'a' ? 'console' : queryMode === 'b' ? 'reader' : queryMode;
     const storedMode = localStorage.getItem(modeKey);
-    const mode = validMode(mappedQuery) ? mappedQuery : validMode(storedMode) ? storedMode : 'reader';
+    // 리뉴얼 결에서는 읽기형(안 B) 한 가지만 쓴다. 주소에 ?mode=a를 붙였을 때만 예전 3열 콘솔을 연다.
+    const mode = mappedQuery === 'console' ? 'console' : 'reader';
     root.dataset.atlasMode = mode;
 
     const storedWidth = localStorage.getItem(widthKey);
@@ -39,10 +40,11 @@
   }
 
   function updateTheme() {
-    const mode = themePref || 'night';
+    // 리뉴얼 결은 어두운 결 하나다. 예전에 낮 결을 골라 두었어도 밤 결로 연다.
+    const mode = 'night';
     root.dataset.theme = mode;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = mode === 'day' ? '#eef1f4' : '#0f1114';
+    if (meta) meta.content = '#15100E';
   }
 
   updateTheme();
