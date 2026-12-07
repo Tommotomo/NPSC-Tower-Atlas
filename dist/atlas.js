@@ -214,7 +214,8 @@ function personImage(person, attrs = '', {cutout = false} = {}) {
 }
 
 function portraitCaption(person) {
-  return person.canon === false ? '비공식 인물 · 공용 실루엣' : 'NPSC 원전 초상';
+  if (person.canon !== false) return 'NPSC 원전 초상';
+  return portraitByName.get(person.name)?.asset ? '비공식 인물 · 실루엣 초상' : '비공식 인물 · 공용 실루엣';
 }
 
 function paragraphs(lines) {
