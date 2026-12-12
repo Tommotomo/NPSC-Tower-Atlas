@@ -1,6 +1,6 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {themeButton} from './ui/theme.js';
-import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=507e012b864d';
+import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=55aff2046117';
 import {jobEmblemHTML, jobGlyph} from './atlas-job-icons.js?v=92ae2f317346';
 
 const MODE_KEY = 'npsc.atlas.layout-mode:v2';

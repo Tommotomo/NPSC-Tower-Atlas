@@ -1,6 +1,6 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {jobEmblemHTML, jobGlyph, pixelIconHTML, resolveJobWeaponIcon} from './atlas-job-icons.js?v=92ae2f317346';
-import {ROLE_LABEL, TIER_LABEL, baseFormula, effectText, fieldText, formulaText, healerGuardSpec, roleHeading, roleSpec, ATTACK_KIND, HEALER_GUARD_NAMES} from './atlas-skill-roles.js?v=4019ea19c08b';
+import {ROLE_LABEL, TIER_LABEL, baseFormula, effectText, fieldText, flexAttackFor, formulaText, healerGuardSpec, roleHeading, roleSpec, ATTACK_KIND, HEALER_GUARD_NAMES} from './atlas-skill-roles.js?v=9b070ce12b00';
 
 const awakeningLevels = [50, 75, 100];
 const STAT_KO = {STR: '근력', DEX: '민첩', INT: '지능', VIT: '체력', WIS: '지혜', LUK: '행운'};
@@ -17,9 +17,9 @@ const attackOf = job => ['DEX', 'LUK'].includes(job?.training?.stat) ? 'precisio
 // 전문직(레벨 30)마다 하나. 기본직은 갈래가 여러 역할로 나뉠 수 있다.
 export const JOB_ROLES = [
   {id: 'tank', label: '탱커', en: 'Tank', text: '앞에 서서 보호 · 도발 · 회피 · 보호막으로 일행이 받을 공격을 대신 받는다.'},
-  {id: 'dealer', label: '딜러', en: 'Damage', text: '가장 큰 피해를 준다. 돌진 · 저격 · 암살 · 마법으로 나뉜다.'},
+  {id: 'dealer', label: '딜러', en: 'Damage', text: '가장 큰 피해를 준다. 돌격 · 저격 · 암살 · 술법 · 제압 · 지속 · 파쇄 · 차단으로 나뉜다.'},
   {id: 'healer', label: '힐러', en: 'Healer', text: '다친 동료의 체력을 되찾는다. 스스로를 지킬 호신기를 따로 하나 갖는다.'},
-  {id: 'support', label: '보조', en: 'Support', text: '노출 · 속박 · 감속 · 봉인 · 고무 · 보급으로 싸움의 판을 바꾼다.'},
+  {id: 'support', label: '보조', en: 'Support', text: '노출 · 감속 · 봉인 · 고무 · 연계 · 보급으로 싸움의 판을 바꾼다.'},
 ];
 export const branchRole = branch => JOB_ROLES.find(role => role.id === branch?.skill?.combat?.role) || JOB_ROLES[3];
 const roleTag = branch => { const role = branchRole(branch); return `<span class="job-role-tag is-${role.id}">${h(role.label)}</span>`; };
@@ -78,8 +78,13 @@ function specMatrixHTML(job, current, portraits) {
   const mainIcon = resolveJobWeaponIcon(current.weapon);
   const sideIcon = resolveJobWeaponIcon(current.sidearm);
   const mentorChip = mentorLinkHTML(job.training, portraits);
+  const flexNote = current.id === 'summoner'
+    ? '정밀 공격 주 능력치 보정(DEX·LUK 중 높은 값 ×1.5) · '
+    : current.id === 'spellbreaker'
+      ? '마력 공격 주 능력치 보정(INT·WIS 중 높은 값 ×1.5) · '
+      : '';
   const statText = job.training?.stat
-    ? `<strong>${h(job.training.stat)} 15+ → 유료 MP -1</strong><small>호흡 정비 한 턴 최대 4 MP 회복</small>`
+    ? `<strong>${h(job.training.stat)} 15+ → 유료 MP -1</strong><small>${h(flexNote)}호흡 정비 한 턴 최대 4 MP 회복</small>`
     : '<strong>호흡 정비 +4 MP</strong><small>한 턴에 최대 4 MP 회복</small>';
   return `<dl class="job-spec-matrix" aria-label="직업 무기와 수련 사양">
     <div class="job-spec-cell is-main">
@@ -244,11 +249,11 @@ function indexHTML(jobs, query, options = {}) {
 }
 
 // 기술 설명: 분류 · 계산식 · 효과 · 비용 · 현장. 계수는 atlas-skill-roles.js 표.
-function roleSheetHTML(spec, attack, field) {
+function roleSheetHTML(spec, attack, field, {flexStat = false} = {}) {
   const heal = spec.role === 'healer';
   const rows = [
     ['분류', roleHeading(spec) + ' · ' + (heal ? '회복' : ATTACK_KIND[attack] + ' 공격')],
-    ['계산식', formulaText(spec), heal ? 'WIS는 등반자의 지혜 능력치' : baseFormula(attack)],
+    ['계산식', formulaText(spec), heal ? 'WIS는 등반자의 지혜 능력치' : baseFormula(attack, {flexStat})],
     ['효과', effectText(spec)],
     ['비용', 'MP ' + spec.mpCost + ' · 대기 ' + spec.cooldown + '라운드', '수련 능력치 15·30 이상이면 MP −1·−2, 보조 무기를 들면 MP −1'],
     ['현장', field],
@@ -265,9 +270,11 @@ function healerGuardHTML(job, tier) {
     ${roleSheetHTML(spec, attackOf(job), '')}<small class="job-match">단계에 따라 B × 1.4 → 1.5 → 1.6 · 1.7 · 1.8</small></div></li>`;
 }
 
-function skillHTML(level, title, skill, {isAwakening = false, job = null} = {}) {
+function skillHTML(level, title, skill, {isAwakening = false, job = null, branch = null} = {}) {
   const effectMeta = effects[skill.effect] || {label: skill.effect || '기술', short: '기술'};
   const spec = skill.combat ? roleSpec(skill.combat, levelTier[level] || 1) : null;
+  const attack = attackOf(job);
+  const flexStat = flexAttackFor(branch?.id, skill.id) === attack;
   const variants = [
     ['trait', '형질 운용', skill.trait, skill.traitMatch],
     ['ability', '이능 응용', skill.ability, skill.abilityMatch],
@@ -294,7 +301,7 @@ function skillHTML(level, title, skill, {isAwakening = false, job = null} = {}) 
           <span class="job-pill dossier-mono">${h(TIER_LABEL[levelTier[level]] || '')}</span>
           <span class="job-pill is-sub">${jobGlyph('ef-' + skill.effect, 11)}현장 · ${h(effectMeta.label)}</span>
         </div>
-        ${spec ? roleSheetHTML(spec, attackOf(job), fieldText(skill.effect, skill.power)) : `<p class="job-skill-desc">${h(skill.text)}</p>`}
+        ${spec ? roleSheetHTML(spec, attack, fieldText(skill.effect, skill.power), {flexStat}) : `<p class="job-skill-desc">${h(skill.text)}</p>`}
         <details class="job-variants">
           <summary>
             <span class="job-var-chev" aria-hidden="true">▸</span>
@@ -322,8 +329,8 @@ function detailHTML(jobs, job, branch, options = {}) {
   ).join('');
   const current0 = branch || job;
   const entries = branch
-    ? [skillHTML(30, branch.name, branch.skill, {job}),
-        ...branch.awakenings.map((skill, i) => skillHTML(awakeningLevels[i], branch.titles[i], skill, {isAwakening: true, job}))]
+    ? [skillHTML(30, branch.name, branch.skill, {job, branch}),
+        ...branch.awakenings.map((skill, i) => skillHTML(awakeningLevels[i], branch.titles[i], skill, {isAwakening: true, job, branch}))]
     : [skillHTML(15, job.name, job.skill, {job})];
   if (current0.skill?.combat?.role === 'healer') entries.unshift(healerGuardHTML(job, branch ? 2 : 1));
   return `<nav class="job-crumb" aria-label="직업 목차"><a href="#jobs">전체 직업</a>
