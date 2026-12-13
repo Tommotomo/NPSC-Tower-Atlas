@@ -60,7 +60,7 @@ const DESCRIPTIONS = {
   cities: '탑 바깥 먼 땅의 마을부터 상층의 수몰 정원까지, 길을 따라 각 도시의 일상과 생업을 읽는다.',
   society: '길을 보수하고 곡물을 나누는 주민들의 약속과, 봉쇄선 너머에서 체제에 맞서는 움직임.',
   systems: '등반자의 판정부터 현장 준비와 동행에 이르기까지, 탑에서 통하는 규칙.',
-  people: '탑에서 만나는 동료와 주민, 비공식 랜덤 NPC의 내력과 말투를 함께 읽는다.',
+  people: '도시와 탑에서 만나는 동료와 주민, 비공식 NPC의 내력과 인연을 함께 읽는다.',
   events: '게임의 종루 소식판에 정기적으로 올라오는 사건의 원고. 등반자가 수락한 사건만 이야기에 들어오고, 나머지는 등반자 없이 결말을 맞는다.',
 };
 
@@ -205,17 +205,20 @@ function cityPicture(city, attrs = '') {
 // 인물 명부(목록 카드·인물 상세)에서는 배경을 지운 누끼 초상을 쓴다. 원본은 assets/portraits에 그대로 둔다.
 function personImage(person, attrs = '', {cutout = false} = {}) {
   const unofficial = person.canon === false;
-  const asset = portraitByName.get(person.name)?.asset || (unofficial ? 'npc-extra-silhouette.webp' : '');
+  const portrait = portraitByName.get(person.name);
+  const asset = portrait?.asset || (unofficial ? 'npc-extra-silhouette.webp' : '');
   if (!asset) return '<span class="portrait-fallback dossier-mono">' + h(person.name.slice(0, 2)) + '</span>';
   const file = asset.replace(/^portraits\//, '');
   const useCutout = cutout && !unofficial;
   const src = useCutout ? `./assets/portraits-cutout/${encodeURIComponent(file.replace(/\.webp$/, '.png'))}` : `./assets/portraits/${encodeURIComponent(file)}`;
-  return `<img src="${src}"${useCutout ? ' class="is-cutout"' : ''} alt="${h(person.name + (unofficial ? '의 비공식 NPC 초상' : '의 NPSC 원전 초상'))}" ${attrs}>`;
+  const focus = Number.isFinite(portrait?.focusY) ? ` style="object-position:50% ${portrait.focusY}%"` : '';
+  return `<img src="${src}"${focus}${useCutout ? ' class="is-cutout"' : ''} alt="${h(person.name + (unofficial ? '의 비공식 NPC 초상' : '의 NPSC 원전 초상'))}" ${attrs}>`;
 }
 
 function portraitCaption(person) {
   if (person.canon !== false) return 'NPSC 원전 초상';
-  return portraitByName.get(person.name)?.asset ? '비공식 인물 · 실루엣 초상' : '비공식 인물 · 공용 실루엣';
+  const portrait = portraitByName.get(person.name);
+  return portrait?.caption || (portrait?.asset ? '비공식 인물 · 실루엣 초상' : '비공식 인물 · 공용 실루엣');
 }
 
 function paragraphs(lines) {
@@ -298,7 +301,7 @@ function profileSearchText(person) {
   const group = castContext.groups[person.group];
   const record = personJob(person);
   return normalizeSearch([
-    codeByName.get(person.name), person.name, person.gender, formatAge(person), formatAge(person, {withBasis: true}), person.group, person.role, person.summary, ...(person.details || []),
+    codeByName.get(person.name), person.name, person.canon === false && '비공식 NPC', person.gender, formatAge(person), formatAge(person, {withBasis: true}), person.group, person.role, person.summary, ...(person.details || []),
     person.progression && 'Lv.' + person.progression.level, person.progression?.note,
     record?.job.name, record?.branch?.name, person.progression && !person.progression.jobId && '미전직',
     person.originalWorld, person.origin, ...Object.values(person.encounter || {}).flat(2), p.voice, p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
@@ -487,11 +490,11 @@ function encounterSection(person) {
   const encounter = person.encounter;
   if (!encounter) return '';
   const fields = [
-    ['종족·출신', person.origin], ['출현 층', encounter.floors], ['출현 조건', encounter.condition],
+    ['종족·출신', person.origin], ['출현 층', encounter.floors], ['출현 장소', encounter.location], ['출현 조건', encounter.condition],
     ['만남의 징후', encounter.sign], ['제공 서비스', encounter.service],
     ['대가', encounter.cost], ['재회', encounter.reunion],
   ].filter(([, value]) => value);
-  return `<section class="dossier-chapter"><header class="chapter-head"><h2>탑에서의 만남</h2></header>
+  return `<section class="dossier-chapter"><header class="chapter-head"><h2>${encounter.location ? '도시에서의 만남' : '탑에서의 만남'}</h2></header>
     <dl class="intel-kv">${fields.map(([label, value]) => `<div><dt>${h(label)}</dt><dd>${h(value)}</dd></div>`).join('')}</dl>
   </section>`;
 }
@@ -537,7 +540,7 @@ function cityResidentsChips(cityId) {
 function personCityChips(personName) {
   const ids = citiesByPerson.get(personName) || [];
   const encounter = cast.find(person => person.name === personName)?.encounter;
-  if (encounter?.floors) return `<span>${h(encounter.floors)}</span>`;
+  if (encounter?.location || encounter?.floors) return `<span>${h(encounter.location || encounter.floors)}</span>`;
   const other = (cast.find(person => person.name === personName)?.haunts || []).filter(id => HAUNT_LABELS[id]);
   if (!ids.length && !other.length) return '<span class="muted-val">기록된 고정 구역 없음</span>';
   return `<div class="city-chip-row">${ids.map(id => {

@@ -415,5 +415,19 @@
     "width": 657,
     "height": 960,
     "sha256": "17efaced3b784894bd8a1c52a9e009c4544910969ec0330f3ce82a88c31b7fe5"
+  },
+  {
+    "name": "쿠두니",
+    "english": "Kuduni",
+    "asset": "npc-r11.webp",
+    "fullAsset": "portraits-full/npc-r11.webp",
+    "canon": false,
+    "originalWidth": 686,
+    "originalHeight": 1024,
+    "width": 657,
+    "height": 960,
+    "sha256": "c1909c933ba843e0e9c6a052d49813646c1faf70c976f97925212a3e241750dc",
+    "focusY": 3,
+    "caption": "비공식 인물 · 디지털 페인팅"
   }
 ]
