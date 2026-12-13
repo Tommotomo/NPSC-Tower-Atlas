@@ -276,12 +276,29 @@ function personProgression(person) {
   </section>`;
 }
 
+function formatAge(person, {withBasis = false} = {}) {
+  const age = person?.age;
+  if (age == null || age === '') return '';
+  const baseYear = Number.isInteger(person.ageBaseYear) ? person.ageBaseYear : 2026;
+  if (Number.isInteger(age)) {
+    const birthYear = baseYear - age;
+    return withBasis ? `${age}세 (${baseYear}년 기준 · ${birthYear}년생)` : `${age}세`;
+  }
+  return withBasis ? `${age} (${baseYear}년 기준)` : String(age);
+}
+
+function personAgeRow(person) {
+  const label = formatAge(person, {withBasis: true});
+  if (!label && person.canon === false) return '';
+  return `<div><dt class="dossier-mono">나이</dt><dd>${label ? h(label) : '<span class="muted-val">기록 없음</span>'}</dd></div>`;
+}
+
 function profileSearchText(person) {
   const p = person.profile;
   const group = castContext.groups[person.group];
   const record = personJob(person);
   return normalizeSearch([
-    codeByName.get(person.name), person.name, person.gender, person.group, person.role, person.summary, ...(person.details || []),
+    codeByName.get(person.name), person.name, person.gender, formatAge(person), formatAge(person, {withBasis: true}), person.group, person.role, person.summary, ...(person.details || []),
     person.progression && 'Lv.' + person.progression.level, person.progression?.note,
     record?.job.name, record?.branch?.name, person.progression && !person.progression.jobId && '미전직',
     person.originalWorld, person.origin, ...Object.values(person.encounter || {}).flat(2), p.voice, p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
@@ -335,7 +352,7 @@ function personCard(person, {compact = false, cutout = false} = {}) {
       <span class="op-card-code dossier-mono">${h(code)}</span>
     </figure>
     <div class="op-card-body">
-      <div class="op-card-sub dossier-mono">${h(person.group)}</div>
+      <div class="op-card-sub dossier-mono">${h([person.group, formatAge(person)].filter(Boolean).join(' · '))}</div>
       <div class="op-card-head">
         <h3>${h(person.name)}</h3>
         ${relCount ? `<span class="op-rel-pill dossier-mono">인연 ${relCount}</span>` : ''}
@@ -349,13 +366,15 @@ function personCard(person, {compact = false, cutout = false} = {}) {
 function personTable(list) {
   if (!list.length) return '<p class="empty-box">일치하는 인물이 없습니다. 다른 이름이나 키워드로 검색해 보세요.</p>';
   return `<div class="dossier-table-wrap"><table class="dossier-table">
-    <thead><tr><th class="dossier-mono">번호</th><th>인물</th><th>성별</th><th>소속</th><th>직무</th><th>레벨·전직</th><th>개요</th><th class="dossier-mono">인연</th></tr></thead>
+    <thead><tr><th class="dossier-mono">번호</th><th>인물</th><th>성별</th><th>나이 (2026)</th><th>소속</th><th>직무</th><th>레벨·전직</th><th>개요</th><th class="dossier-mono">인연</th></tr></thead>
     <tbody>${list.map(person => {
       const code = codeByName.get(person.name);
+      const ageText = formatAge(person);
       return `<tr data-href="${url('people', person.name)}">
         <td class="dossier-mono cell-code">${h(code)}</td>
         <td class="cell-person"><a href="${url('people', person.name)}"><span class="mini-avatar">${personImage(person, 'decoding="async"')}</span><strong>${h(person.name)}</strong></a></td>
         <td>${h(person.gender)}</td>
+        <td>${ageText ? h(ageText) : '<span class="muted-val">—</span>'}</td>
         <td class="cell-group"><span class="inline-tag">${h(person.group)}</span></td>
         <td class="cell-role">${h(person.role)}</td>
         <td>${progressionLine(person, true)}</td>
@@ -694,6 +713,7 @@ function consoleRightIntel(part, id) {
           <dl class="intel-kv">
             <div><dt class="dossier-mono">이름</dt><dd><strong>${h(person.name)}</strong></dd></div>
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
+            ${personAgeRow(person)}
             <div><dt class="dossier-mono">소속</dt><dd>${h(person.group)}</dd></div>
             <div><dt class="dossier-mono">하는 일</dt><dd>${h(person.role)}</dd></div>
             <div><dt class="dossier-mono">고향</dt><dd>${personHometown(person)}</dd></div>
@@ -1013,6 +1033,7 @@ function readerPersonDetail(person) {
           <dl class="intel-kv">
             <div><dt class="dossier-mono">이름</dt><dd><strong>${h(person.name)}</strong></dd></div>
             <div><dt class="dossier-mono">성별</dt><dd>${h(person.gender)}</dd></div>
+            ${personAgeRow(person)}
             <div><dt class="dossier-mono">소속</dt><dd>${h(person.group)}</dd></div>
             <div><dt class="dossier-mono">하는 일</dt><dd>${h(person.role)}</dd></div>
             <div><dt class="dossier-mono">고향</dt><dd>${personHometown(person)}</dd></div>
