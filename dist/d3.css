@@ -279,6 +279,19 @@ body::after { background-image:url(./assets/d3/noise-k.png); opacity:.28; mix-bl
 .chapter-num { border:0 !important; background:none !important; padding:0 !important; font-family:"Playfair Display",var(--d3-num) !important; font-style:italic; font-weight:500; font-size:24px !important; color:var(--d3-em-ink) !important; }
 .chapter-head h2 { font-family:var(--d3-disp); font-weight:600; font-size:22px; color:var(--d3-ink); letter-spacing:0; }
 .chapter-prose p { color:#33291F; line-height:1.95; }
+.innate-paths { list-style:none; margin:16px 0; padding:0; color:var(--d3-ink); container-type:inline-size; }
+.innate-paths li { display:grid; grid-template-columns:1.25fr 1fr; gap:32px; padding:16px 0; border-top:1px solid var(--d3-ln-ink, #42321e40); }
+.innate-paths li:last-child { border-bottom:1px solid var(--d3-ln-ink, #42321e40); }
+.innate-paths h3 { display:flex; align-items:baseline; gap:10px; margin:0; font:600 17px/1.5 var(--d3-disp); }
+.innate-paths small { font:600 12px/1.4 var(--d3-ui, sans-serif); color:var(--d3-rust); }
+.innate-paths p { margin:5px 0 0; line-height:1.7; word-break:keep-all; overflow-wrap:anywhere; }
+.innate-paths li > div + div { position:relative; }
+.innate-paths li > div + div::before { content:"→"; position:absolute; left:-25px; color:var(--d3-rust); }
+@container (max-width:540px) {
+  .innate-paths li { grid-template-columns:1fr; gap:10px; }
+  .innate-paths li > div + div { padding-left:24px; }
+  .innate-paths li > div + div::before { content:"↳"; left:0; }
+}
 .chapter-prose .prose-kw { color:var(--d3-ink); box-shadow:inset 0 -.42em 0 rgba(255,110,32,.22); }
 .chapter-prose .prose-val { background:rgba(150,64,10,.08); border-color:rgba(150,64,10,.45); color:var(--d3-rust); }
 .chapter-prose .prose-list { border-left-color:var(--d3-em-ink); background:rgba(36,28,23,.05); }

@@ -271,6 +271,23 @@ function progressionLine(person, links = false) {
     : level + ' · ' + branch;
 }
 
+function personSkillTree(person) {
+  const tree = person.innateTree;
+  if (!tree) return '';
+  const labels = {attack:'기본 공격', role:'역할기', ability:'이능기'};
+  return `<section class="dossier-chapter innate-tree">
+    <header class="chapter-head"><h2>고유 스킬 트리 · ${h(tree.title)}</h2></header>
+    <div class="chapter-prose"><p>${h(tree.intro)}</p></div>
+    <ol class="innate-paths">${tree.paths.map(({slot,name,action,rule,upgrade}) => `<li>
+      <div><h3><small>${labels[slot]}</small>${h(name)}</h3>
+        <p>${h(action)} ${h(rule)}</p></div>
+      <div><h3><small>Lv.${upgrade.level}</small>${h(upgrade.name)}</h3>
+        <p>${h(upgrade.bonus)}</p></div>
+    </li>`).join('')}</ol>
+    <div class="chapter-prose"><p>${h(tree.limit)}</p></div>
+  </section>`;
+}
+
 function personProgression(person) {
   if (!person.progression) return '';
   return `<section class="dossier-chapter">
@@ -303,6 +320,8 @@ function profileSearchText(person) {
   return normalizeSearch([
     codeByName.get(person.name), person.name, person.canon === false && '비공식 NPC', person.gender, formatAge(person), formatAge(person, {withBasis: true}), person.group, person.role, person.summary, ...(person.details || []),
     person.progression && 'Lv.' + person.progression.level, person.progression?.note,
+    ...(person.innateTree ? ['고유 스킬 트리', person.innateTree.title, person.innateTree.intro, person.innateTree.limit,
+      ...person.innateTree.paths.flatMap(s => [s.name, s.action, s.rule, s.upgrade.name, s.upgrade.bonus])] : []),
     record?.job.name, record?.branch?.name, person.progression && !person.progression.jobId && '미전직',
     person.originalWorld, person.origin, ...Object.values(person.encounter || {}).flat(2), p.voice, p.title, p.brief, ...(p.background || []), ...(p.appearance || []), ...(p.behavior || []), ...(p.speech || []),
     ...(person.relationships || []).flatMap(r => [r.name, r.note, ...(r.paragraphs || [])]),
@@ -919,6 +938,7 @@ function consoleStageBody(part, id) {
       </div>
       <div class="article-body">
         ${personProgression(person)}
+        ${personSkillTree(person)}
         ${encounterSection(person)}
         ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
         ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
@@ -1059,6 +1079,7 @@ function readerPersonDetail(person) {
             ${backgroundLines.includes(person.summary) ? '' : `<p class="standfirst-bar">${h(person.summary)}</p>`}
           </div>
           ${personProgression(person)}
+          ${personSkillTree(person)}
           ${encounterSection(person)}
           ${backgroundLines?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">01</span><h2>${h(backgroundTitle)}</h2></header><div class="chapter-prose">${paragraphs(backgroundLines)}</div></section>` : ''}
           ${p.appearance?.length ? `<section class="dossier-chapter"><header class="chapter-head"><span class="dossier-mono chapter-num">02</span><h2>외견</h2></header><div class="chapter-prose">${paragraphs(p.appearance)}</div></section>` : ''}
