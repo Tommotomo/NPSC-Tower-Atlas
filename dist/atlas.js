@@ -1,6 +1,6 @@
 import {escapeHTML as h, icon} from './ui/shared.js';
 import {themeButton} from './ui/theme.js';
-import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=55aff2046117';
+import {findJobRecord, jobPageHTML, jobResultsHTML} from './atlas-jobs.js?v=4a9953345e19';
 import {jobEmblemHTML, jobGlyph} from './atlas-job-icons.js?v=92ae2f317346';
 
 const MODE_KEY = 'npsc.atlas.layout-mode:v2';
@@ -93,6 +93,23 @@ let rosterView = (() => {
 
 const url = (part, id = '') => '#' + part + (id ? '/' + encodeURIComponent(id) : '');
 const normalizeSearch = text => String(text ?? '').normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/gu, ' ').trim();
+const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+function highlightText(text, rawQuery = query) {
+  const raw = String(text ?? '');
+  const terms = String(rawQuery ?? '').trim().split(/\s+/u).filter(Boolean);
+  if (!terms.length || !raw) return h(raw);
+  const pattern = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|');
+  const re = new RegExp(pattern, 'giu');
+  let out = '', last = 0, m;
+  while ((m = re.exec(raw))) {
+    if (m.index > last) out += h(raw.slice(last, m.index));
+    out += `<mark class="search-hit">${h(m[0])}</mark>`;
+    last = m.index + m[0].length;
+    if (!m[0].length) re.lastIndex++;
+  }
+  return out + h(raw.slice(last));
+}
 
 function showToast(badge, message) {
   const host = document.getElementById('toast-container');
@@ -102,7 +119,23 @@ function showToast(badge, message) {
   toast.innerHTML = `<span class="dossier-toast-badge dossier-mono">${h(badge)}</span><span>${h(message)}</span>`;
   host.replaceChildren(toast);
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => toast.remove(), 2200);
+  const dismiss = () => {
+    if (!toast.isConnected) return;
+    if (reducedMotion()) { toast.remove(); return; }
+    toast.classList.add('is-leaving');
+    setTimeout(() => toast.remove(), 160);
+  };
+  const arm = () => {
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(dismiss, 2400);
+  };
+  toast.addEventListener('pointerenter', () => clearTimeout(showToast.timer));
+  toast.addEventListener('pointerleave', arm);
+  arm();
+}
+
+function copyLinkButtonHTML() {
+  return `<button type="button" class="stage-copy-btn dossier-mono" data-copy-link="" title="현재 문서 주소 복사">링크 복사</button>`;
 }
 
 function applyDisplayState() {
@@ -365,27 +398,33 @@ function cityCard(city) {
   </a>`;
 }
 
-function personCard(person, {compact = false, cutout = false} = {}) {
+function personCard(person, {compact = false, cutout = false, highlight = ''} = {}) {
   const code = codeByName.get(person.name);
   const relCount = person.relationships?.length || 0;
+  const subText = [person.group, formatAge(person)].filter(Boolean).join(' · ');
+  const progText = person.progression ? progressionLine(person) : '';
+  const term = normalizeSearch(highlight);
+  const visibleJoined = normalizeSearch([code, subText, person.name, person.role, progText].join(' '));
+  const deepMatch = Boolean(term && !visibleJoined.includes(term));
   return `<a class="op-card${compact ? ' is-compact' : ''}" href="${url('people', person.name)}">
     <figure class="op-card-art">
       ${personImage(person, 'decoding="async"', {cutout})}
-      <span class="op-card-code dossier-mono">${h(code)}</span>
+      <span class="op-card-code dossier-mono">${highlightText(code, highlight)}</span>
     </figure>
     <div class="op-card-body">
-      <div class="op-card-sub dossier-mono">${h([person.group, formatAge(person)].filter(Boolean).join(' · '))}</div>
+      <div class="op-card-sub dossier-mono">${highlightText(subText, highlight)}</div>
       <div class="op-card-head">
-        <h3>${h(person.name)}</h3>
+        <h3>${highlightText(person.name, highlight)}</h3>
         ${relCount ? `<span class="op-rel-pill dossier-mono">인연 ${relCount}</span>` : ''}
       </div>
-      <p>${h(person.role)}</p>
-      ${person.progression ? `<small class="job-level">${progressionLine(person)}</small>` : ''}
+      <p>${highlightText(person.role, highlight)}</p>
+      ${person.progression ? `<small class="job-level">${highlightText(progText, highlight)}</small>` : ''}
+      ${deepMatch ? '<span class="search-match-hint dossier-mono">본문 · 설정 일치</span>' : ''}
     </div>
   </a>`;
 }
 
-function personTable(list) {
+function personTable(list, highlight = query) {
   if (!list.length) return '<p class="empty-box">일치하는 인물이 없습니다. 다른 이름이나 키워드로 검색해 보세요.</p>';
   return `<div class="dossier-table-wrap"><table class="dossier-table">
     <thead><tr><th class="dossier-mono">번호</th><th>인물</th><th>성별</th><th>나이 (2026)</th><th>소속</th><th>직무</th><th>레벨·전직</th><th>개요</th><th class="dossier-mono">인연</th></tr></thead>
@@ -393,14 +432,14 @@ function personTable(list) {
       const code = codeByName.get(person.name);
       const ageText = formatAge(person);
       return `<tr data-href="${url('people', person.name)}">
-        <td class="dossier-mono cell-code">${h(code)}</td>
-        <td class="cell-person"><a href="${url('people', person.name)}"><span class="mini-avatar">${personImage(person, 'decoding="async"')}</span><strong>${h(person.name)}</strong></a></td>
+        <td class="dossier-mono cell-code">${highlightText(code, highlight)}</td>
+        <td class="cell-person"><a href="${url('people', person.name)}"><span class="mini-avatar">${personImage(person, 'decoding="async"')}</span><strong>${highlightText(person.name, highlight)}</strong></a></td>
         <td>${h(person.gender)}</td>
-        <td>${ageText ? h(ageText) : '<span class="muted-val">—</span>'}</td>
-        <td class="cell-group"><span class="inline-tag">${h(person.group)}</span></td>
-        <td class="cell-role">${h(person.role)}</td>
+        <td>${ageText ? highlightText(ageText, highlight) : '<span class="muted-val">—</span>'}</td>
+        <td class="cell-group"><span class="inline-tag">${highlightText(person.group, highlight)}</span></td>
+        <td class="cell-role">${highlightText(person.role, highlight)}</td>
         <td>${progressionLine(person, true)}</td>
-        <td class="cell-summary">${h(person.summary)}</td>
+        <td class="cell-summary">${highlightText(person.summary, highlight)}</td>
         <td class="dossier-mono cell-rel">${person.relationships?.length || 0}</td>
       </tr>`;
     }).join('')}</tbody>
@@ -451,6 +490,7 @@ function sectionsHTML(record) {
       <header class="chapter-head">
         <span class="dossier-mono chapter-num">${String(i + 1).padStart(2, '0')}</span>
         <h2>${h(sec.title)}</h2>
+        <button type="button" class="chapter-copy-btn dossier-mono" data-copy-link="section-${i}" aria-label="${h(sec.title)} 주소 복사" title="이 장의 주소 복사">§ 링크</button>
       </header>
       <div class="chapter-prose">${record.rich ? richProse(sec.text) : String(sec.text).split(/\n+/).map(p => `<p>${h(p)}</p>`).join('')}</div>
       ${(sec.figures || []).map(figureHTML).join('')}
@@ -489,10 +529,10 @@ function adjacentNav(part, list, currentItem, labelKey = 'title', idKey = 'id') 
   const i = list.indexOf(currentItem);
   const prev = list[i - 1];
   const next = list[i + 1];
-  const itemLink = (item, tag, arrow) => item
-    ? `<a class="adj-link" href="${url(part, item[idKey])}"><span class="dossier-mono adj-k">${arrow} ${tag}</span><strong>${h(item[labelKey] || item.name)}</strong></a>`
+  const itemLink = (item, tag, arrow, dir) => item
+    ? `<a class="adj-link" data-adj="${dir}" href="${url(part, item[idKey])}"><span class="dossier-mono adj-k">${arrow} ${tag}</span><strong>${h(item[labelKey] || item.name)}</strong></a>`
     : '<span class="adj-empty"></span>';
-  return `<nav class="adjacent-bar" aria-label="앞뒤 항목">${itemLink(prev, '이전', '←')}${itemLink(next, '다음', '→')}</nav>`;
+  return `<nav class="adjacent-bar" aria-label="앞뒤 항목">${itemLink(prev, '이전', '←', 'prev')}${itemLink(next, '다음', '→', 'next')}</nav>`;
 }
 
 function originalWorldSection(person) {
@@ -613,6 +653,7 @@ function consoleLeftRail(part, id) {
       <div class="rail-tools">
         <label class="rail-search">${icon('search')}<span class="sr-only">인물 검색</span>
           <input type="search" id="atlas-search" data-atlas-search placeholder="이름·직업·설정 검색…" autocomplete="off" value="${h(query)}">
+          <kbd class="search-kbd-hint dossier-mono" aria-hidden="true">/</kbd>
         </label>
         <div class="rail-filter-chips" role="group" aria-label="소속 필터">
           ${['', ...groups].map(g => `<button type="button" class="filter-chip" data-group="${h(g)}" aria-pressed="${g === filter}">${h(g || '전체')}</button>`).join('')}
@@ -882,6 +923,7 @@ function consoleStageBody(part, id) {
           <span class="hero-kicker dossier-mono">${h(tier.code)} · ${h(city.kind)}</span>
           <h1>${h(city.name)}</h1>
         </div>
+        ${CITY_ART.has(city.id) ? `<button type="button" class="hero-zoom-btn dossier-mono" data-hero-zoom="${h(city.name + '의 풍경')}">풍경 크게 보기</button>` : ''}
       </section>
       ${cityRouteStrip(city.id)}
       <p class="standfirst-bar">${h(city.lead)}</p>
@@ -922,7 +964,7 @@ function consoleStageBody(part, id) {
         </div>
         <div id="roster-group-box">${groupDisclosure(filter, Boolean(filter))}</div>
         ${unattributedDisclosure(castContext.unattributed)}
-        <div id="roster-output">${rosterView === 'table' ? personTable(list) : `<div class="op-grid is-console-roster">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>`;
+        <div id="roster-output">${rosterView === 'table' ? personTable(list, query) : `<div class="op-grid is-console-roster">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true, highlight: query})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>`;
     }
     const person = cast.find(p => p.name === id);
     if (!person) return missingView();
@@ -959,6 +1001,7 @@ function renderConsoleLayout(part, id, pageLabel) {
       <header class="panel-head hatch-strip stage-head">
         <h2 class="dossier-mono stage-code-title">[ ↘ ${h(code)} // ${h(pageLabel)} ]</h2>
         <div class="stage-head-tools">
+          ${copyLinkButtonHTML()}
           ${fontPickerHTML()}
           <button type="button" class="stage-focus-btn dossier-mono" data-act="toggle-focus" aria-pressed="${focusReading}" title="좌우 패널 접고 본문 집중">${focusReading ? 'GRID' : 'FOCUS'}</button>
         </div>
@@ -1023,6 +1066,7 @@ function readerPeopleRoster() {
       <div class="reader-roster-toolbar">
         <label class="rail-search">${icon('search')}<span class="sr-only">이름·소속·직업·대사 검색</span>
           <input type="search" id="atlas-search" data-atlas-search placeholder="이름·소속·직업·대사 검색…" autocomplete="off" value="${h(query)}">
+          <kbd class="search-kbd-hint dossier-mono" aria-hidden="true">/</kbd>
         </label>
         <div class="rail-filter-chips" role="group" aria-label="소속 필터">
           ${['', ...groups].map(g => `<button type="button" class="filter-chip" data-group="${h(g)}" aria-pressed="${g === filter}">${h(g || '전체')}</button>`).join('')}
@@ -1035,7 +1079,7 @@ function readerPeopleRoster() {
     </header>
     <div id="roster-group-box">${groupDisclosure(filter, Boolean(filter))}</div>
     ${unattributedDisclosure(castContext.unattributed)}
-    <div id="roster-output">${rosterView === 'table' ? personTable(list) : `<div class="op-grid is-reader-roster">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>
+    <div id="roster-output">${rosterView === 'table' ? personTable(list, query) : `<div class="op-grid is-reader-roster">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true, highlight: query})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`}</div>
   </div>`;
 }
 
@@ -1069,7 +1113,7 @@ function readerPersonDetail(person) {
       <article class="reader-article dossier-panel">
         <header class="panel-head hatch-strip stage-head">
           <h2 class="dossier-mono stage-code-title">인물 기록 · ${h(person.name)}</h2>
-          <div class="stage-head-tools">${fontPickerHTML()}</div>
+          <div class="stage-head-tools">${copyLinkButtonHTML()}${fontPickerHTML()}</div>
         </header>
         <div class="reader-article-body">
           <div class="op-dossier-head">
@@ -1117,7 +1161,7 @@ function readerCityDetail(city) {
       <article class="reader-article dossier-panel">
         <header class="panel-head hatch-strip stage-head">
           <h2 class="dossier-mono stage-code-title">${h(tier.code)} · ${h(city.name)}</h2>
-          <div class="stage-head-tools">${fontPickerHTML()}</div>
+          <div class="stage-head-tools">${copyLinkButtonHTML()}${fontPickerHTML()}</div>
         </header>
         <section class="dossier-hero is-city-reader">
           ${cityPicture(city, 'class="hero-bg" fetchpriority="high"')}
@@ -1125,6 +1169,7 @@ function readerCityDetail(city) {
             <span class="hero-kicker dossier-mono">${h(tier.code)} · ${h(city.kind)}</span>
             <h1>${h(city.name)}</h1>
           </div>
+          ${CITY_ART.has(city.id) ? `<button type="button" class="hero-zoom-btn dossier-mono" data-hero-zoom="${h(city.name + '의 풍경')}">풍경 크게 보기</button>` : ''}
         </section>
         ${cityRouteStrip(city.id)}
         <div class="reader-article-body">
@@ -1173,7 +1218,7 @@ function readerLorePage(part, id) {
       <article class="reader-article dossier-panel">
         <header class="panel-head hatch-strip stage-head">
           <h2 class="dossier-mono stage-code-title">${h(CATEGORY_META[part].label)} · ${h(record.title)}</h2>
-          <div class="stage-head-tools">${fontPickerHTML()}</div>
+          <div class="stage-head-tools">${copyLinkButtonHTML()}${fontPickerHTML()}</div>
         </header>
         <div class="reader-article-body">
           <div class="doc-banner">
@@ -1417,6 +1462,178 @@ function bindPanelScrollbars() {
 function refreshAllScrollbars() {
   if (viewportScrollbar) viewportScrollbar.update();
   for (const sb of panelScrollbars) sb.update();
+  scheduleReadingChrome();
+}
+
+/* ============================================================================
+   READING PROGRESS, TOC SCROLL SPY, BACK-TO-TOP, LIGHTBOX & KEYBOARD UX
+   ============================================================================ */
+let chromeRaf = 0;
+let scrollSpyCleanup = null;
+let chromeStageEl = null;
+
+function activeScrollMetrics() {
+  const stage = document.getElementById('stage-scroll');
+  if (stage && atlasMode === 'console') {
+    return {el: stage, scrollTop: stage.scrollTop, maxScroll: Math.max(0, stage.scrollHeight - stage.clientHeight), isViewport: false};
+  }
+  const scrollHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+  const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+  return {el: window, scrollTop, maxScroll: Math.max(0, scrollHeight - window.innerHeight), isViewport: true};
+}
+
+function updateReadingChrome() {
+  chromeRaf = 0;
+  const {scrollTop, maxScroll} = activeScrollMetrics();
+  const bar = document.getElementById('reading-progress');
+  const fill = document.getElementById('reading-progress-fill');
+  if (bar && fill) {
+    const showBar = maxScroll > 160;
+    bar.classList.toggle('is-active', showBar);
+    const ratio = showBar ? Math.max(0, Math.min(1, scrollTop / maxScroll)) : 0;
+    fill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+  }
+  const topBtn = document.getElementById('atlas-back-top');
+  if (topBtn) {
+    const showTop = scrollTop > 400;
+    if (showTop) {
+      if (topBtn.hidden) {
+        topBtn.hidden = false;
+        void topBtn.offsetWidth;
+      }
+      topBtn.classList.add('is-visible');
+    } else {
+      topBtn.classList.remove('is-visible');
+      if (!topBtn.hidden) topBtn.hidden = true;
+    }
+  }
+}
+
+function scheduleReadingChrome() {
+  if (!chromeRaf) chromeRaf = requestAnimationFrame(updateReadingChrome);
+}
+
+function bindScrollSpy() {
+  if (scrollSpyCleanup) { scrollSpyCleanup(); scrollSpyCleanup = null; }
+  const anchors = [...main.querySelectorAll('.rail-anchor[data-scroll-target]')];
+  if (!anchors.length) return;
+  const pairs = anchors
+    .map(a => ({anchor: a, section: document.getElementById(a.dataset.scrollTarget)}))
+    .filter(p => p.section);
+  if (!pairs.length) return;
+
+  const stage = document.getElementById('stage-scroll');
+  const scroller = (stage && atlasMode === 'console') ? stage : window;
+  let spyRaf = 0;
+
+  const syncActive = () => {
+    spyRaf = 0;
+    const baseTop = scroller === window ? 0 : stage.getBoundingClientRect().top;
+    const threshold = baseTop + 148;
+    const {scrollTop, maxScroll} = activeScrollMetrics();
+    let active = pairs[0];
+    if (maxScroll > 0 && scrollTop >= maxScroll - 24) {
+      active = pairs[pairs.length - 1];
+    } else {
+      for (const pair of pairs) {
+        if (pair.section.getBoundingClientRect().top <= threshold) active = pair;
+      }
+    }
+    for (const pair of pairs) {
+      const on = pair === active;
+      pair.anchor.classList.toggle('is-active', on);
+      if (on) pair.anchor.setAttribute('aria-current', 'location');
+      else pair.anchor.removeAttribute('aria-current');
+    }
+  };
+
+  const scheduleSpy = () => { if (!spyRaf) spyRaf = requestAnimationFrame(syncActive); };
+  scroller.addEventListener('scroll', scheduleSpy, {passive: true});
+  window.addEventListener('resize', scheduleSpy, {passive: true});
+  syncActive();
+
+  scrollSpyCleanup = () => {
+    cancelAnimationFrame(spyRaf);
+    scroller.removeEventListener('scroll', scheduleSpy);
+    window.removeEventListener('resize', scheduleSpy);
+  };
+}
+
+function bindReadingChrome() {
+  const stage = document.getElementById('stage-scroll');
+  if (chromeStageEl && chromeStageEl !== stage) {
+    chromeStageEl.removeEventListener('scroll', scheduleReadingChrome);
+    chromeStageEl = null;
+  }
+  if (stage && atlasMode === 'console' && chromeStageEl !== stage) {
+    stage.addEventListener('scroll', scheduleReadingChrome, {passive: true});
+    chromeStageEl = stage;
+  }
+  scheduleReadingChrome();
+  bindScrollSpy();
+}
+
+function openLightbox({src, alt = '', caption = '', pixel = false, cutout = false}) {
+  const dlg = document.getElementById('atlas-lightbox');
+  const img = document.getElementById('atlas-lightbox-img');
+  const cap = document.getElementById('atlas-lightbox-caption');
+  if (!dlg || !img || !src) return;
+  img.src = src;
+  img.alt = alt;
+  img.classList.toggle('is-pixel', Boolean(pixel));
+  img.classList.toggle('is-cutout', Boolean(cutout));
+  if (cap) cap.textContent = caption;
+  if (typeof dlg.showModal === 'function') {
+    if (!dlg.open) dlg.showModal();
+  } else {
+    dlg.setAttribute('open', '');
+  }
+}
+
+function closeLightbox() {
+  const dlg = document.getElementById('atlas-lightbox');
+  if (!dlg || !dlg.open) return;
+  if (typeof dlg.close === 'function') dlg.close();
+  else dlg.removeAttribute('open');
+}
+
+async function copyShareLink(sectionId = '', trigger = null) {
+  const baseHash = url(currentRoute.part, currentRoute.id);
+  const fullHash = sectionId ? `${baseHash}?sec=${encodeURIComponent(sectionId)}` : baseHash;
+  const fullUrl = location.origin + location.pathname + fullHash;
+  let copied = false;
+  try {
+    await navigator.clipboard?.writeText(fullUrl);
+    copied = true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = fullUrl;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      ta.remove();
+    } catch {}
+  }
+  if (!copied) {
+    showToast('LINK', '주소 복사에 실패했습니다.');
+    return;
+  }
+  showToast('LINK', sectionId ? '이 장의 주소를 복사했습니다.' : '문서 주소를 복사했습니다.');
+  if (trigger) {
+    const prev = trigger.dataset.prevLabel ?? trigger.textContent;
+    trigger.dataset.prevLabel = prev;
+    trigger.classList.add('is-copied');
+    trigger.textContent = '복사됨 ✓';
+    clearTimeout(trigger._copyTimer);
+    trigger._copyTimer = setTimeout(() => {
+      trigger.classList.remove('is-copied');
+      trigger.textContent = prev;
+    }, 1400);
+  }
 }
 
 function updateRosterLive() {
@@ -1431,8 +1648,8 @@ function updateRosterLive() {
   if (output) {
     const gridCls = atlasMode === 'console' ? 'op-grid is-console-roster' : 'op-grid is-reader-roster';
     output.innerHTML = rosterView === 'table'
-      ? personTable(list)
-      : `<div class="${gridCls}">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`;
+      ? personTable(list, query)
+      : `<div class="${gridCls}">${list.length ? list.map(p => personCard(p, {compact: true, cutout: true, highlight: query})).join('') : '<p class="empty-box">일치하는 인물이 없습니다.</p>'}</div>`;
   }
   refreshAllScrollbars();
 }
@@ -1450,6 +1667,11 @@ function renderCurrentRoute(scrollReset = true) {
     ? renderConsoleLayout(part, id, label)
     : renderReaderLayout(part, id);
 
+  if (scrollReset) {
+    const enterTarget = main.querySelector('.reader-wrap, .console-stage-body');
+    if (enterTarget) enterTarget.classList.add('is-route-enter');
+  }
+
   document.querySelectorAll('#primary a').forEach(link => {
     if (link.hash === '#' + part) link.setAttribute('aria-current', id ? 'location' : 'page');
     else link.removeAttribute('aria-current');
@@ -1462,11 +1684,20 @@ function renderCurrentRoute(scrollReset = true) {
     else window.scrollTo(0, 0);
   }
   bindPanelScrollbars();
+  bindReadingChrome();
 }
 
 function route(focus = false) {
+  let rawHash = location.hash.slice(1);
+  let targetSection = '';
+  const qIdx = rawHash.indexOf('?');
+  if (qIdx >= 0) {
+    const params = new URLSearchParams(rawHash.slice(qIdx + 1));
+    targetSection = params.get('sec') || '';
+    rawHash = rawHash.slice(0, qIdx);
+  }
   let path;
-  try { path = decodeURIComponent(location.hash.slice(1)).split('/'); } catch { path = ['missing']; }
+  try { path = decodeURIComponent(rawHash).split('/'); } catch { path = ['missing']; }
   let [part = 'home', id = ''] = path;
   if (part === 'jobs') id = path.slice(1).join('/');
   if (part === 'main-content') { main.focus(); return; }
@@ -1478,6 +1709,12 @@ function route(focus = false) {
   currentRoute = {part, id};
   renderCurrentRoute(true);
   if (part === 'jobs' && !jobs && !jobError) loadJobs();
+  if (targetSection) {
+    requestAnimationFrame(() => {
+      const target = document.getElementById(targetSection);
+      if (target) target.scrollIntoView({behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start'});
+    });
+  }
   if (focus) main.focus({preventScroll: true});
 }
 
@@ -1568,8 +1805,53 @@ document.addEventListener('click', event => {
     const target = document.getElementById(anchor.dataset.scrollTarget);
     if (target) {
       event.preventDefault();
-      target.scrollIntoView({behavior: 'smooth', block: 'start'});
+      target.scrollIntoView({behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start'});
     }
+    return;
+  }
+
+  const copyBtn = event.target.closest('[data-copy-link]');
+  if (copyBtn) {
+    event.preventDefault();
+    void copyShareLink(copyBtn.dataset.copyLink || '', copyBtn);
+    return;
+  }
+
+  const backTopBtn = event.target.closest('#atlas-back-top');
+  if (backTopBtn) {
+    const {el, isViewport} = activeScrollMetrics();
+    const behavior = reducedMotion() ? 'auto' : 'smooth';
+    if (isViewport) window.scrollTo({top: 0, behavior});
+    else el.scrollTo?.({top: 0, behavior});
+    return;
+  }
+
+  const lbClose = event.target.closest('[data-lightbox-close]');
+  if (lbClose) { closeLightbox(); return; }
+
+  const lbDialog = document.getElementById('atlas-lightbox');
+  if (lbDialog && event.target === lbDialog) { closeLightbox(); return; }
+
+  const heroZoom = event.target.closest('[data-hero-zoom]');
+  if (heroZoom) {
+    const heroImg = heroZoom.closest('.dossier-hero')?.querySelector('img.hero-bg');
+    if (heroImg?.src) {
+      openLightbox({src: heroImg.src, alt: heroImg.alt, caption: heroZoom.dataset.heroZoom || heroImg.alt});
+    }
+    return;
+  }
+
+  const zoomImg = event.target.closest('.prose-figure img, .intel-portrait img');
+  if (zoomImg && zoomImg.src) {
+    const fig = zoomImg.closest('figure');
+    const caption = fig?.querySelector('figcaption')?.textContent?.trim() || zoomImg.alt || '';
+    openLightbox({
+      src: zoomImg.src,
+      alt: zoomImg.alt || '',
+      caption,
+      pixel: Boolean(fig?.classList.contains('is-pixel')),
+      cutout: zoomImg.classList.contains('is-cutout'),
+    });
     return;
   }
 
@@ -1586,6 +1868,55 @@ document.addEventListener('click', event => {
     });
   }
 });
+
+document.addEventListener('keydown', event => {
+  if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+  const lb = document.getElementById('atlas-lightbox');
+  if (lb?.open) return;
+
+  const target = event.target;
+  const inField = target?.matches?.('input, textarea, select, [contenteditable="true"]');
+
+  if (event.key === 'Escape' && target?.matches?.('[data-atlas-search], [data-job-search]')) {
+    if (target.value) {
+      event.preventDefault();
+      target.value = '';
+      target.dispatchEvent(new Event('input', {bubbles: true}));
+    } else {
+      target.blur();
+    }
+    return;
+  }
+  if (inField) return;
+
+  if (event.key === '/') {
+    const searchInput = document.querySelector('[data-job-search], [data-atlas-search]');
+    event.preventDefault();
+    if (searchInput) {
+      searchInput.focus({preventScroll: false});
+      searchInput.select?.();
+    } else {
+      location.hash = '#people';
+      requestAnimationFrame(() => {
+        const input = document.getElementById('atlas-search');
+        if (input) { input.focus(); input.select?.(); }
+      });
+    }
+    return;
+  }
+
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    const dir = event.key === 'ArrowLeft' ? 'prev' : 'next';
+    const link = main.querySelector(`.adj-link[data-adj="${dir}"]`);
+    if (link?.getAttribute('href')) {
+      event.preventDefault();
+      location.hash = link.getAttribute('href');
+    }
+  }
+});
+
+window.addEventListener('scroll', scheduleReadingChrome, {passive: true});
+window.addEventListener('resize', scheduleReadingChrome, {passive: true});
 
 document.addEventListener('input', event => {
   if (event.target.matches?.('[data-job-search]') && jobs) {

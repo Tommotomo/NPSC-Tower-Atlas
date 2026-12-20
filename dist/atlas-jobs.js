@@ -28,6 +28,22 @@ const jobLink = (job, branch) => '#jobs/' + [job.id, branch?.id].filter(Boolean)
 const personLink = name => '#people/' + encodeURIComponent(name);
 const searchText = value => String(value).normalize('NFKC').toLocaleLowerCase('ko').replace(/\s/gu, '');
 
+function highlightJobText(text, query) {
+  const raw = String(text ?? '');
+  const terms = String(query ?? '').trim().split(/\s+/u).filter(Boolean);
+  if (!terms.length || !raw) return h(raw);
+  const pattern = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|');
+  const re = new RegExp(pattern, 'giu');
+  let out = '', last = 0, m;
+  while ((m = re.exec(raw))) {
+    if (m.index > last) out += h(raw.slice(last, m.index));
+    out += `<mark class="search-hit">${h(m[0])}</mark>`;
+    last = m.index + m[0].length;
+    if (!m[0].length) re.lastIndex++;
+  }
+  return out + h(raw.slice(last));
+}
+
 const progression = [
   ['1–14', '견습', '단검과 곤봉으로 내게 맞는 전투 방식을 익힌다.', () => pixelIconHTML(resolveJobWeaponIcon('단검'), 16)],
   ['15', '기본직', '첫 직업을 골라 직업 기술과 무기를 익힌다.', () => jobGlyph('stat', 14)],
@@ -59,12 +75,12 @@ function mentorLinkHTML(training, portraits, {compact = false} = {}) {
   return `<a class="job-mentor-chip${compact ? ' is-compact' : ''}" href="${personLink(name)}" title="수련 참고 인물 · ${h(name)}${training.place ? ' (' + h(training.place) + ')' : ''}">${mentorAvatarHTML(name, portraits, compact ? 16 : 22)}<span>${h(name)}</span>${place}</a>`;
 }
 
-function cardWeaponsHTML(record) {
+function cardWeaponsHTML(record, query = '') {
   const mainIcon = resolveJobWeaponIcon(record.weapon);
   const sideIcon = resolveJobWeaponIcon(record.sidearm);
   return `<dl class="job-arms job-arms-pills">
-    <div class="job-pill is-main-arm" title="주무기 · ${h(record.weapon)}"><dt>주</dt><dd>${pixelIconHTML(mainIcon, 16)}<strong>${h(record.weapon)}</strong></dd></div>
-    <div class="job-pill is-side-arm" title="교체용 보조무기 · ${h(record.sidearm)}"><dt>보조</dt><dd>${pixelIconHTML(sideIcon, 16)}<span>${h(record.sidearm)}</span></dd></div>
+    <div class="job-pill is-main-arm" title="주무기 · ${h(record.weapon)}"><dt>주</dt><dd>${pixelIconHTML(mainIcon, 16)}<strong>${highlightJobText(record.weapon, query)}</strong></dd></div>
+    <div class="job-pill is-side-arm" title="교체용 보조무기 · ${h(record.sidearm)}"><dt>보조</dt><dd>${pixelIconHTML(sideIcon, 16)}<span>${highlightJobText(record.sidearm, query)}</span></dd></div>
   </dl>`;
 }
 
@@ -139,7 +155,7 @@ function jobSearchResults(jobs, query) {
 }
 
 // 역할별 보기: 전문직을 탱커 · 딜러 · 힐러 · 보조로 묶는다. 검색어가 있으면 맞는 갈래만 남긴다.
-function roleResultsHTML(matches) {
+function roleResultsHTML(matches, query = '') {
   const sections = JOB_ROLES.map(role => {
     const rows = matches.flatMap(({job, branches}) => branches.filter(branch => branchRole(branch).id === role.id).map(branch => ({job, branch})));
     if (!rows.length) return '';
@@ -153,9 +169,9 @@ function roleResultsHTML(matches) {
         <li><a class="job-role-card" href="${jobLink(job, branch)}">
           <span class="job-crest-box is-card">${jobEmblemHTML(branch.id, 28)}</span>
           <span class="job-role-copy">
-            <small>${h(job.name)} ›</small>
-            <strong>${h(branch.name)}</strong>
-            <span class="job-role-arms">${pixelIconHTML(resolveJobWeaponIcon(branch.weapon), 16)}${h(branch.weapon)}<em>·</em>${h(branch.sidearm)}</span>
+            <small>${highlightJobText(job.name, query)} ›</small>
+            <strong>${highlightJobText(branch.name, query)}</strong>
+            <span class="job-role-arms">${pixelIconHTML(resolveJobWeaponIcon(branch.weapon), 16)}${highlightJobText(branch.weapon, query)}<em>·</em>${highlightJobText(branch.sidearm, query)}</span>
           </span>
         </a></li>`).join('')}</ul>
     </section>`;
@@ -169,7 +185,7 @@ export function jobResultsHTML(jobs, query, options = {}) {
   if (view === 'role') {
     const count = matches.reduce((sum, match) => sum + match.branches.length, 0);
     return `<p class="job-count dossier-mono" role="status">전문직 ${count}</p>
-      ${matches.length ? roleResultsHTML(matches) : '<p class="empty-box">일치하는 직업이 없습니다. 다른 직업명이나 무기, 기술을 입력해 주세요.</p>'}`;
+      ${matches.length ? roleResultsHTML(matches, query) : '<p class="empty-box">일치하는 직업이 없습니다. 다른 직업명이나 무기, 기술을 입력해 주세요.</p>'}`;
   }
   const count = matches.reduce((sum, match) => sum + match.branches.length, 0);
   return `<p class="job-count dossier-mono" role="status">기본직 ${matches.length} · 전문직 ${count}</p>
@@ -188,18 +204,18 @@ export function jobResultsHTML(jobs, query, options = {}) {
               ${jobEmblemHTML(job.id, 30)}
             </a>
             <div class="job-card-meta">
-              <h3><a href="${jobLink(job)}">${h(job.name)}</a></h3>
-              ${cardWeaponsHTML(job)}
+              <h3><a href="${jobLink(job)}">${highlightJobText(job.name, query)}</a></h3>
+              ${cardWeaponsHTML(job, query)}
             </div>
           </header>
-          <p class="job-card-intro">${h(job.intro)}</p>
+          <p class="job-card-intro">${highlightJobText(job.intro, query)}</p>
           <footer class="job-card-foot">
             <div class="job-card-foot-head">
               <span class="job-foot-label dossier-mono">레벨 30 전문직</span>
               ${mentor}
             </div>
             <ul class="job-paths" aria-label="${h(job.name)}의 전문직">${branches.map(branch =>
-              `<li><a href="${jobLink(job, branch)}">${jobEmblemHTML(branch.id, 16)}<span>${h(branch.name)}</span>${roleTag(branch)}</a></li>`
+              `<li><a href="${jobLink(job, branch)}">${jobEmblemHTML(branch.id, 16)}<span>${highlightJobText(branch.name, query)}</span>${roleTag(branch)}</a></li>`
             ).join('')}</ul>
           </footer>
         </div>
@@ -242,6 +258,7 @@ function indexHTML(jobs, query, options = {}) {
         </div>
         <label class="rail-search">${icon('search')}<span class="sr-only">직업·무기·기술·형질·이능 검색</span>
           <input type="search" data-job-search placeholder="직업·무기·기술·형질·이능 검색" autocomplete="off" value="${h(query)}">
+          <kbd class="search-kbd-hint dossier-mono" aria-hidden="true">/</kbd>
         </label>
       </header>
       <div id="job-results">${jobResultsHTML(jobs, query, options)}</div>

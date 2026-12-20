@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600&amp;family=Playfair+Display:ital,wght@0,500;1,500&amp;display=swap">
-<link rel="stylesheet" href="./d3.css?v=f01df6520f41">
+<link rel="stylesheet" href="./d3.css?v=672c61e01dc0">
 </head>
 <body>
 <div class="atlas-app" id="atlas-app">
@@ -54,6 +54,7 @@
 
       <div class="top-actions" id="top-controls"></div>
     </div>
+    <div class="reading-progress" id="reading-progress" aria-hidden="true"><span class="reading-progress-fill" id="reading-progress-fill"></span></div>
   </header>
 
   <main id="main-content" tabindex="-1"><div class="loading dossier-mono" role="status">[ LOADING // 도시록 데이터를 불러오는 중… ]</div></main>
@@ -75,8 +76,18 @@
       </div>
     </div>
   </footer>
+  <button type="button" id="atlas-back-top" class="atlas-back-top" hidden aria-label="맨 위로 이동" title="맨 위로 이동"><span class="back-top-dia" aria-hidden="true"></span><span class="dossier-mono">↑ 맨 위로</span></button>
+  <dialog id="atlas-lightbox" class="atlas-lightbox" aria-label="그림 크게 보기">
+    <div class="atlas-lightbox-frame">
+      <button type="button" class="atlas-lightbox-close" data-lightbox-close aria-label="닫기" title="닫기 (Esc)">×</button>
+      <figure class="atlas-lightbox-figure">
+        <img id="atlas-lightbox-img" src="" alt="">
+        <figcaption id="atlas-lightbox-caption"></figcaption>
+      </figure>
+    </div>
+  </dialog>
   <div id="toast-container" class="dossier-toast-container" aria-live="polite"></div>
 </div>
 <noscript><p class="loading">도시록의 목차와 인물 검색을 열려면 JavaScript를 켜 줘.</p></noscript>
-<script type="module" src="./atlas.js?v=7112fd2b385b"></script>
+<script type="module" src="./atlas.js?v=50fd112e09b4"></script>
 </body></html>

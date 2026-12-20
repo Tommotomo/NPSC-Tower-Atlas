@@ -465,3 +465,98 @@ body::after { background-image:url(./assets/d3/noise-k.png); opacity:.28; mix-bl
 .job-role-sheet dd { color:var(--d3-t2); }
 .job-role-sheet dd small { color:var(--d3-t3); }
 .job-skill.is-guard .job-tl-card { border-left:2px solid #8FBF9A; background:linear-gradient(90deg,rgba(143,191,154,.07),transparent 60%); }
+
+/* ================================================================ 사소한 UX · 미세 인터랙션 */
+
+/* 1. 상단 읽기 진행 바 + 왼쪽 목차 스크롤 스파이 */
+.reading-progress { position:absolute; left:0; right:0; bottom:-1px; height:2px; background:transparent; pointer-events:none; opacity:0; transition:opacity .2s ease; }
+.reading-progress.is-active { opacity:1; }
+.reading-progress-fill { display:block; height:100%; width:100%; background:linear-gradient(90deg,rgba(255,110,32,.65),var(--d3-em)); transform-origin:left center; transform:scaleX(0); box-shadow:0 0 8px rgba(255,110,32,.55); will-change:transform; }
+.rail-anchor { position:relative; padding-left:14px; transition:color .22s ease, padding-left .24s cubic-bezier(.2,.8,.2,1); }
+.rail-anchor::before { content:""; position:absolute; left:0; top:50%; width:5px; height:5px; margin-top:-2.5px; transform:rotate(45deg); border:1px solid var(--d3-ln); background:transparent; transition:background-color .22s ease, border-color .22s ease, transform .22s ease; }
+.rail-anchor.is-active { color:var(--d3-t1); font-weight:600; padding-left:18px; }
+.rail-anchor.is-active .dossier-mono { color:var(--d3-em); }
+.rail-anchor.is-active::before { background:var(--d3-em); border-color:var(--d3-em); transform:rotate(45deg) scale(1.18); }
+
+/* 2. 그림 · 도시 풍경 · 인물 초상 라이트박스 확대 */
+.prose-figure img,
+.intel-portrait img { cursor:zoom-in; transition:filter .24s ease, transform .28s cubic-bezier(.2,.8,.2,1); }
+.prose-figure img:hover,
+.intel-portrait img:hover { filter:brightness(1.06); }
+.hero-zoom-btn { position:absolute; right:18px; bottom:18px; z-index:4; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px; border:1px solid var(--d3-ln); background:rgba(21,16,14,.78); color:var(--d3-t1); font-size:11.5px; font-weight:500; cursor:pointer; backdrop-filter:blur(4px); transition:border-color .22s ease, color .22s ease, translate .24s cubic-bezier(.2,.8,.2,1); }
+.hero-zoom-btn:hover, .hero-zoom-btn:focus-visible { border-color:var(--d3-em); color:var(--d3-em); translate:0 -2px; outline:none; }
+.atlas-lightbox { max-width:min(92vw, 1280px); max-height:92vh; margin:auto; padding:0; border:1px solid var(--d3-ln); background:rgba(21,16,14,.96); color:var(--d3-t1); box-shadow:0 28px 70px rgba(0,0,0,.78); overflow:visible; }
+.atlas-lightbox::backdrop { background:rgba(12,9,7,.84); backdrop-filter:blur(5px); }
+.atlas-lightbox[open] { animation:atlas-lb-in 190ms cubic-bezier(.16,1,.3,1) both; }
+.atlas-lightbox[open]::backdrop { animation:atlas-fade-in 180ms ease-out both; }
+.atlas-lightbox-frame { position:relative; display:flex; flex-direction:column; padding:18px 20px 16px; max-height:92vh; box-sizing:border-box; }
+.atlas-lightbox-close { position:absolute; top:10px; right:10px; z-index:2; width:34px; height:34px; display:grid; place-items:center; border:1px solid var(--d3-ln); background:rgba(21,16,14,.86); color:var(--d3-t1); font-size:20px; line-height:1; cursor:pointer; transition:border-color .2s ease, color .2s ease; }
+.atlas-lightbox-close:hover, .atlas-lightbox-close:focus-visible { border-color:var(--d3-em); color:var(--d3-em); outline:none; }
+.atlas-lightbox-figure { margin:0; display:flex; flex-direction:column; align-items:center; gap:12px; min-height:0; }
+.atlas-lightbox-figure img { display:block; max-width:min(86vw, 1220px); max-height:calc(92vh - 108px); width:auto; height:auto; object-fit:contain; border:1px solid var(--d3-ls); background:#120E0B; }
+.atlas-lightbox-figure img.is-pixel { image-rendering:pixelated; border:0; background:transparent; }
+.atlas-lightbox-figure img.is-cutout { background:radial-gradient(circle at 50% 45%, rgba(255,110,32,.14), rgba(27,21,18,.92) 72%); }
+.atlas-lightbox-figure figcaption { max-width:720px; text-align:center; font-size:13px; line-height:1.65; color:var(--d3-t2); }
+.atlas-lightbox-figure figcaption:empty { display:none; }
+@keyframes atlas-lb-in { from { opacity:0; transform:scale(.96) translateY(8px); } to { opacity:1; transform:scale(1) translateY(0); } }
+@keyframes atlas-fade-in { from { opacity:0; } to { opacity:1; } }
+
+/* 3. 검색창 단축키 힌트(/) & 섹션 링크 복사 단추 */
+.rail-search { position:relative; }
+.search-kbd-hint { position:absolute; right:9px; top:50%; transform:translateY(-50%); pointer-events:none; padding:1px 6px; border:1px solid var(--d3-ln); color:var(--d3-t3); font-size:11px; line-height:1.35; opacity:.85; transition:opacity .16s ease; }
+.rail-search:focus-within .search-kbd-hint { opacity:0; }
+.stage-copy-btn { display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 10px; border:1px solid var(--d3-ln); background:rgba(27,21,18,.55); color:var(--d3-t2); font-size:12px; font-weight:500; cursor:pointer; transition:border-color .22s ease, color .22s ease, translate .24s cubic-bezier(.2,.8,.2,1); }
+.stage-copy-btn:hover, .stage-copy-btn:focus-visible { border-color:var(--d3-em); color:var(--d3-em); translate:0 -1px; outline:none; }
+.stage-copy-btn.is-copied { border-color:var(--d3-em); color:var(--d3-em); }
+.chapter-head { position:relative; }
+.chapter-copy-btn { margin-left:auto; flex:none; display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 7px; border:1px solid transparent; background:none; color:var(--d3-ink3); font-size:11.5px; cursor:pointer; opacity:0; transition:opacity .18s ease, color .2s ease, border-color .2s ease; }
+.chapter-head:hover .chapter-copy-btn,
+.chapter-copy-btn:focus-visible,
+.chapter-copy-btn.is-copied { opacity:1; }
+.chapter-copy-btn:hover, .chapter-copy-btn:focus-visible { color:var(--d3-rust); border-color:#B5A78E; outline:none; }
+.chapter-copy-btn.is-copied { color:var(--d3-em-ink); border-color:var(--d3-em-ink); }
+
+/* 4. 「↑ 맨 위로」 플로팅 버튼 */
+.atlas-back-top { position:fixed; right:22px; bottom:24px; z-index:110; display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 14px; border:1px solid var(--d3-ln); background:rgba(21,16,14,.92); color:var(--d3-t1); font-size:12px; font-weight:600; cursor:pointer; backdrop-filter:blur(6px); box-shadow:0 10px 26px rgba(0,0,0,.5); opacity:0; translate:0 10px; pointer-events:none; transition:opacity .2s ease, translate .24s cubic-bezier(.2,.8,.2,1), border-color .22s ease, color .22s ease; }
+.atlas-back-top[hidden] { display:none; }
+.atlas-back-top.is-visible { opacity:1; translate:0 0; pointer-events:auto; }
+.atlas-back-top:hover, .atlas-back-top:focus-visible { border-color:var(--d3-em); color:var(--d3-em); translate:0 -2px; outline:none; }
+.back-top-dia { width:6px; height:6px; background:var(--d3-em); transform:rotate(45deg); flex:none; }
+
+/* 5. 검색어 하이라이트 & 본문 매칭 안내 */
+mark.search-hit { background:rgba(255,110,32,.26); color:inherit; padding:0 2px; box-shadow:inset 0 -1.5px 0 var(--d3-em); border-radius:0; }
+.search-match-hint { display:inline-flex; align-items:center; gap:5px; margin-top:4px; padding:1px 6px; border:1px solid rgba(255,110,32,.48); background:rgba(255,110,32,.12); color:var(--d3-em); font-size:10.5px; font-weight:500; align-self:flex-start; }
+
+/* 6. 문서 전환 페이드 + 화살표 연결감 + 토스트 호버 정지 */
+@media (prefers-reduced-motion: no-preference) {
+  .is-route-enter { animation:atlas-page-in 190ms cubic-bezier(.16,1,.3,1) both; }
+  .dossier-toast { animation:atlas-toast-in 180ms cubic-bezier(.22,1,.36,1) both; pointer-events:auto; }
+  .dossier-toast.is-leaving { animation:atlas-toast-out 150ms ease-in forwards; }
+}
+@keyframes atlas-page-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+@keyframes atlas-toast-in { from { opacity:0; translate:10px 0; } to { opacity:1; translate:0 0; } }
+@keyframes atlas-toast-out { from { opacity:1; translate:0 0; } to { opacity:0; translate:10px 0; } }
+.dossier-toast { border:1px solid var(--d3-ln); border-left:3px solid var(--d3-em); background:rgba(21,16,14,.95); color:var(--d3-t1); }
+.dossier-toast-badge { color:var(--d3-em); }
+.dossier-row .row-arrow,
+.relation-card .relation-jump { display:inline-block; transition:transform .24s cubic-bezier(.2,.8,.2,1), color .2s ease; }
+.dossier-row:hover .row-arrow,
+.relation-card:hover .relation-jump { transform:translateX(3px); }
+.adj-link .adj-k { transition:transform .24s cubic-bezier(.2,.8,.2,1); }
+.adj-link[data-adj="prev"]:hover .adj-k { transform:translateX(-2px); }
+.adj-link[data-adj="next"]:hover .adj-k { transform:translateX(2px); }
+
+@media (max-width: 720px) {
+  .atlas-back-top { right:14px; bottom:16px; height:32px; padding:0 11px; }
+  .chapter-copy-btn { opacity:.75; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-progress,
+  .rail-anchor,
+  .rail-anchor::before,
+  .atlas-back-top,
+  .atlas-lightbox,
+  .atlas-lightbox::backdrop,
+  .is-route-enter,
+  .dossier-toast { animation:none !important; transition:none !important; }
+}
